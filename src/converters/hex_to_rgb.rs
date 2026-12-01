@@ -132,10 +132,10 @@ mod test {
     for (s, t, a) in valid.iter() {
       let rgb = from_hex(s.as_bytes()).unwrap();
       assert_eq!(&rgb.0, t);
-      if rgb.1.is_none() {
-        assert!(a.is_none());
-      } else {
-        assert!(approx(rgb.1.unwrap(), a.unwrap(), 0.001));
+      match (rgb.1, a) {
+        (None, None) => {}
+        (Some(got), Some(want)) => assert!(approx(got, *want, 0.001)),
+        _ => panic!("alpha mismatch for {}: {:?} vs {:?}", s, rgb.1, a),
       }
     }
   }

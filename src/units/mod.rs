@@ -60,14 +60,12 @@ impl Units {
   fn min_max(&self, need_max: bool) -> (f64, usize) {
     let mut result = self.list[0].value;
     let mut ind = 0;
-    if self.len != 1 {
-      for i in 1..self.len {
-        let v = self.list[i].value;
-        let is_fit = if need_max { v > result } else { v < result };
-        if is_fit {
-          result = v;
-          ind = i;
-        }
+    for (i, u) in self.list.iter().enumerate().take(self.len).skip(1) {
+      let v = u.value;
+      let is_fit = if need_max { v > result } else { v < result };
+      if is_fit {
+        result = v;
+        ind = i;
       }
     }
     (result, ind)
