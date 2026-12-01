@@ -9,6 +9,7 @@ repository = "https://github.com/emgyrz/colorsys.rs.git"
 keywords = ["colors", "converter", "rgb", "hsl", "cmyk"]
 categories = [ "graphics"]
 edition = "2024"
+rust-version = "1.88"
 readme = "README.md"
 
 [dependencies]

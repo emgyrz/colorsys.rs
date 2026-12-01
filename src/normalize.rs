@@ -1,5 +1,5 @@
 use super::consts::{ALL_MIN, HUE_MAX, PERCENT_MAX, RATIO_MAX, RGB_UNIT_MAX};
-use crate::common::{f64_round};
+use crate::common::f64_round;
 
 fn normalize(val: f64, max: f64) -> f64 {
   if val < ALL_MIN {
@@ -22,7 +22,6 @@ pub fn normalize_rgb_unit(val: f64) -> f64 {
 pub fn normalize_ratio(val: f64) -> f64 {
   normalize(val, RATIO_MAX)
 }
-
 
 /// Wraps `r` into `0..entire`. Non-finite input yields NaN instead of looping.
 pub fn bound(r: f64, entire: f64) -> f64 {

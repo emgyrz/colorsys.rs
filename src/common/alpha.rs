@@ -29,9 +29,13 @@ pub trait ColorAlpha {
   fn opacify(&mut self, val: f64);
 }
 
-
-impl<T> ColorAlpha for T where T: GetColorUnits {
-  fn alpha(&self) -> f64 { self.get_units().alpha.get_f64() }
+impl<T> ColorAlpha for T
+where
+  T: GetColorUnits,
+{
+  fn alpha(&self) -> f64 {
+    self.get_units().alpha.get_f64()
+  }
   fn get_alpha(&self) -> f64 {
     self.alpha()
   }

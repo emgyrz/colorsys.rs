@@ -1,4 +1,4 @@
-use err::{make_parse_err, ParseError};
+use err::{ParseError, make_parse_err};
 
 use crate::{consts::RGB_UNIT_MAX, err};
 
@@ -6,7 +6,9 @@ const HASH: u8 = b'#';
 const HEX_BYTES_BUFF_SIZE: usize = 8;
 const MAX_HEX_BYTE: u8 = b'f';
 
-pub(crate) fn hex_to_rgb(s: &str) -> Result<([u32; 3], Option<f64>), ParseError> {
+pub(crate) fn hex_to_rgb(
+  s: &str,
+) -> Result<([u32; 3], Option<f64>), ParseError> {
   from_hex(s.as_bytes()).map_err(|_| make_parse_err(s, "hex"))
 }
 
@@ -21,7 +23,9 @@ fn from_hex(s: &[u8]) -> Result<([u32; 3], Option<f64>), ()> {
 
     let bl = b.to_ascii_lowercase();
 
-    if bl == HASH { continue; }
+    if bl == HASH {
+      continue;
+    }
 
     if bl.is_ascii_hexdigit() {
       buff[buff_cap] = bl;
@@ -34,17 +38,21 @@ fn from_hex(s: &[u8]) -> Result<([u32; 3], Option<f64>), ()> {
   let is_short_hexa = buff_cap == 4;
   if buff_cap == 3 || is_short_hexa {
     buff = [
-            buff[0], buff[0], buff[1], buff[1], buff[2], buff[2], 
-            if is_short_hexa { buff[3] } else { buff[6] }, 
-            if is_short_hexa { buff[3] } else { buff[7] }, 
+      buff[0],
+      buff[0],
+      buff[1],
+      buff[1],
+      buff[2],
+      buff[2],
+      if is_short_hexa { buff[3] } else { buff[6] },
+      if is_short_hexa { buff[3] } else { buff[7] },
     ];
     buff_cap = HEX_BYTES_BUFF_SIZE;
   }
 
   if buff_cap != 6 && buff_cap != HEX_BYTES_BUFF_SIZE {
-     return Err(());
+    return Err(());
   }
-
 
   let mut alpha = None;
   if buff[6] != MAX_HEX_BYTE || buff[7] != MAX_HEX_BYTE {
@@ -56,7 +64,6 @@ fn from_hex(s: &[u8]) -> Result<([u32; 3], Option<f64>), ()> {
   Ok((hex_digit_to_rgb(hex_digit), alpha))
 }
 
-
 fn create_hex_bytes_buffer() -> [u8; HEX_BYTES_BUFF_SIZE] {
   let mut buff: [u8; HEX_BYTES_BUFF_SIZE] = [0; HEX_BYTES_BUFF_SIZE];
 
@@ -65,7 +72,6 @@ fn create_hex_bytes_buffer() -> [u8; HEX_BYTES_BUFF_SIZE] {
 
   buff
 }
-
 
 fn hex_digit_to_rgb(num: u32) -> [u32; 3] {
   let r = num >> 16;
@@ -96,18 +102,10 @@ mod test {
       ("#ffFfff", [255; 3]),
       ("#ffffff", [255; 3]),
       ("#777", [119; 3]),
-      ("F7b3aA", [247, 179, 170])
+      ("F7b3aA", [247, 179, 170]),
     ];
 
-    let invalid = [
-      "#000000a",
-      "тест",
-      "#00",
-      "ffccfg",
-      "ffccf",
-      "",
-      "Magenta"
-    ];
+    let invalid = ["#000000a", "тест", "#00", "ffccfg", "ffccf", "", "Magenta"];
 
     for (s, t) in valid.iter() {
       let rgb = from_hex(s.as_bytes()).unwrap();
@@ -120,7 +118,6 @@ mod test {
     }
   }
 
-
   #[test]
   fn from_hexa_test() {
     let valid = [
@@ -129,7 +126,7 @@ mod test {
       ("#11447733", [17, 68, 119], Some(0.2)),
       ("#0000f221", [0, 0, 242], Some(0.129411)),
       ("#3E8ED0ab", [62, 142, 208], Some(0.67)),
-      ("000", [0u32; 3], None)
+      ("000", [0u32; 3], None),
     ];
 
     for (s, t, a) in valid.iter() {
@@ -139,10 +136,7 @@ mod test {
         assert!(a.is_none());
       } else {
         assert!(approx(rgb.1.unwrap(), a.unwrap(), 0.001));
-      } 
+      }
     }
-
   }
 }
-
-

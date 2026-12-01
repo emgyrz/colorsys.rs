@@ -36,12 +36,9 @@ impl Default for Unit {
   }
 }
 
-
 impl fmt::Debug for Unit {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("ColorUnit")
-      .field("value", &self.value)
-      .finish()
+    f.debug_struct("ColorUnit").field("value", &self.value).finish()
   }
 }
 
@@ -50,7 +47,6 @@ impl PartialEq for Unit {
     self.value.eq(&other.value)
   }
 }
-
 
 impl Unit {
   fn new(value: f64, kind: UnitType) -> Self {
@@ -109,14 +105,12 @@ impl Unit {
   }
 }
 
-
 impl Add<Self> for Unit {
   type Output = Unit;
   fn add(self, rhs: Self) -> Self::Output {
     Unit::new_checked(self.value + rhs.value, self.kind)
   }
 }
-
 
 impl Sub<Self> for Unit {
   type Output = Unit;

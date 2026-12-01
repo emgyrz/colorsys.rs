@@ -1,5 +1,5 @@
-use crate::consts::RGB_UNIT_MAX;
 use crate::Hsl;
+use crate::consts::RGB_UNIT_MAX;
 use crate::normalize::bound_ratio;
 use crate::rgb::new_rgb_units;
 use crate::units::Units;
@@ -44,7 +44,6 @@ fn calc_rgb_unit(unit: f64, temp1: f64, temp2: f64) -> f64 {
   }
   result * RGB_UNIT_MAX
 }
-
 
 #[cfg(test)]
 mod test {
