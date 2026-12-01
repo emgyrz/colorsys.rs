@@ -16,16 +16,14 @@ fn from_hex(s: &[u8]) -> Result<([u32; 3], Option<f64>), ()> {
   let mut buff = create_hex_bytes_buffer();
   let mut buff_cap = 0;
 
+  let s = s.strip_prefix(&[HASH]).unwrap_or(s);
+
   for b in s {
     if !b.is_ascii() || buff_cap == HEX_BYTES_BUFF_SIZE {
       return Err(());
     }
 
     let bl = b.to_ascii_lowercase();
-
-    if bl == HASH {
-      continue;
-    }
 
     if bl.is_ascii_hexdigit() {
       buff[buff_cap] = bl;
@@ -105,7 +103,10 @@ mod test {
       ("F7b3aA", [247, 179, 170]),
     ];
 
-    let invalid = ["#000000a", "тест", "#00", "ffccfg", "ffccf", "", "Magenta"];
+    let invalid = [
+      "#000000a", "тест", "#00", "ffccfg", "ffccf", "", "Magenta", "f#f#f",
+      "##fff", "fff#", "#",
+    ];
 
     for (s, t) in valid.iter() {
       let rgb = from_hex(s.as_bytes()).unwrap();

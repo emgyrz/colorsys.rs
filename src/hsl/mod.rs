@@ -18,9 +18,9 @@ mod transform;
 /// The HSL or HSI (hue, saturation, lightness (intensity)) color model
 ///
 /// Ranges:
-/// * hue: 0.0 - 360.0
+/// * hue: 0.0 - 360.0 (wraps around: `-10.0` becomes `350.0`)
 /// * saturation: 0.0 - 100.0
-/// * saturation: 0.0 - 100.0
+/// * lightness: 0.0 - 100.0
 /// * alpha: 0.0 - 1.0
 #[derive(Debug, PartialEq, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

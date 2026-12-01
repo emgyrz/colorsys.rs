@@ -2,13 +2,7 @@ use super::consts::{ALL_MIN, HUE_MAX, PERCENT_MAX, RATIO_MAX, RGB_UNIT_MAX};
 use crate::common::f64_round;
 
 fn normalize(val: f64, max: f64) -> f64 {
-  if val < ALL_MIN {
-    return ALL_MIN;
-  }
-  if val > max {
-    return max;
-  }
-  val
+  if val.is_nan() { ALL_MIN } else { val.clamp(ALL_MIN, max) }
 }
 
 pub fn normalize_percent(val: f64) -> f64 {

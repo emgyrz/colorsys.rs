@@ -7,13 +7,14 @@ use super::Hs;
 use crate::err::{ParseError, make_parse_err};
 use crate::{ColorTuple, consts};
 
-use consts::{ALL_MIN, HUE_MAX, PERCENT_MAX, RATIO_MAX};
+use consts::{ALL_MIN, PERCENT_MAX, RATIO_MAX};
 
-fn get_max_by_ind(ind: usize) -> f64 {
+/// Hue (index 0) is an angle: any finite value is accepted and wrapped later.
+fn is_valid_unit(ind: usize, num: f64) -> bool {
   match ind {
-    0 => HUE_MAX,
-    3 => RATIO_MAX,
-    _ => PERCENT_MAX,
+    0 => num.is_finite(),
+    3 => (ALL_MIN..=RATIO_MAX).contains(&num),
+    _ => (ALL_MIN..=PERCENT_MAX).contains(&num),
   }
 }
 
@@ -57,8 +58,7 @@ pub fn hsl_hsv_from_str(
   let mut nums = Vec::with_capacity(len);
   for (ind, n) in nums_str.iter().enumerate() {
     if let Ok(num) = n.parse::<f64>() {
-      let max = get_max_by_ind(ind);
-      if num < ALL_MIN || num > max {
+      if !is_valid_unit(ind, num) {
         return make_err();
       }
       nums.push(num)

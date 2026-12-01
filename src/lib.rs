@@ -1,5 +1,6 @@
 //! A module for color conversion and mutation written in Rust.
-//! For now works with RGB(a)( as hexadecimal too), HSL(a) color models
+//! Works with RGB(a) (as hexadecimal too), HSL(a), CMYK(a) color models
+//! and ANSI256 codes.
 //!
 //! ## What It Can Do
 //!
@@ -14,7 +15,7 @@
 //! let mut hsl = Hsl::default();
 //! // Hsl { h: 0, s: 0, l: 0, a: 1 }
 //! hsl.set_saturation(13.98);
-//! hsl.set_saturation(305.71);
+//! hsl.set_hue(305.71);
 //! hsl.set_alpha(0.75);
 //! // Hsl { h: 305.71, s: 13.98, l: 0, a: 0.75 }
 //! ```
@@ -150,7 +151,10 @@
 //! - lightness - 0.0 .. 100.0
 //! - alpha - 0.0 .. 1.0
 //!
-//! If you specify a value that does not fit within these ranges, they are replaced with a minimum or maximum value.
+//! If you specify a value that does not fit within these ranges, it is replaced
+//! with the minimum or maximum value. Hue is an angle, so it wraps around
+//! instead (`-10.0` becomes `350.0`, `370.0` becomes `10.0`).
+//! `NaN` becomes `0.0`.
 //!
 //!
 
@@ -193,6 +197,7 @@ pub type ColorTuple = (f64, f64, f64);
 /// For example `($hue,$saturation,$lightness,$alpha)`
 pub type ColorTupleA = (f64, f64, f64, f64);
 
+#[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SaturationInSpace {
   Hsl(f64),

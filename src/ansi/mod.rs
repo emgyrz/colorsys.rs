@@ -23,7 +23,7 @@ use crate::Rgb;
 /// println!("{}", txt);
 ///
 /// ```
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ansi256(pub(crate) u8);
 

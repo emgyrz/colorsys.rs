@@ -2,6 +2,7 @@ use core::fmt;
 use core::ops::{Add, Sub};
 
 use crate::consts::{ALL_MIN, HUE_MAX, PERCENT_MAX, RATIO_MAX, RGB_UNIT_MAX};
+use crate::normalize::bound_hue;
 
 #[derive(Clone, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -75,15 +76,18 @@ impl Unit {
     Unit::new(v, UnitType::Ratio)
   }
 
+  /// NaN becomes `0`; hue wraps around `0..360`;
+  /// other kinds are clamped to `0..max`.
   fn get_restricted(&self, val: f64) -> f64 {
-    if val < ALL_MIN {
+    if val.is_nan() {
       return ALL_MIN;
     }
-    let max = self.kind.get_max_value();
-    if val > max {
-      return max;
+    if let UnitType::Hue = self.kind {
+      let h = bound_hue(val);
+      // infinite hue has no meaningful angle
+      return if h.is_nan() { ALL_MIN } else { h };
     }
-    val
+    val.clamp(ALL_MIN, self.kind.get_max_value())
   }
 
   pub(crate) fn restrict(&mut self) {

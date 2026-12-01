@@ -22,7 +22,7 @@ use crate::units::{GetColorUnits, Units};
 /// assert!(origin.approx_eq(&converted_f64));
 /// ```
 ///
-#[derive(Clone)]
+#[derive(Debug, PartialEq, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct HslRatio {
   pub(super) units: Units,

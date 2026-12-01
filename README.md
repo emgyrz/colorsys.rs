@@ -26,7 +26,7 @@ let r = rgb.red();
 let mut hsl = Hsl::default();
 // Hsl { h: 0, s: 0, l: 0, a: 1 }
 hsl.set_saturation(13.98);
-hsl.set_saturation(305.71);
+hsl.set_hue(305.71);
 hsl.set_alpha(0.75);
 // Hsl { h: 305.71, s: 13.98, l: 0, a: 0.75 }
 ```
@@ -158,7 +158,7 @@ All color units is f64. Here are their ranges:
  - red: 0.0 - 255.0
  - green: 0.0 - 255.0
  - blue: 0.0 - 255.0
- - hue: 0.0 - 360.0
+ - hue: 0.0 - 360.0 (degrees)
  - saturation: 0.0 - 100.0
  - lightness: 0.0 - 100.0
  - all in cmyk are: 0.0 - 100.0  
@@ -166,7 +166,9 @@ All color units is f64. Here are their ranges:
  - ansi256 code is `u8`
 
 
-If you specify a value that does not fit within these ranges, they are replaced with a minimum or maximum value.
+If you specify a value that does not fit within these ranges, it is replaced
+with the minimum or maximum value. Hue is an angle, so it wraps around
+instead (`-10.0` becomes `350.0`, `370.0` becomes `10.0`). `NaN` becomes `0.0`.
 
 ##### Enjoy using!
 

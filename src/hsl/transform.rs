@@ -1,5 +1,4 @@
 use crate::consts::{ALL_MIN, HUE_MAX, PERCENT_MAX};
-use crate::normalize::bound_hue;
 use crate::{ColorTransform, SaturationInSpace};
 
 use super::Hsl;
@@ -43,8 +42,7 @@ impl ColorTransform for Hsl {
   }
 
   fn adjust_hue(&mut self, hue: f64) {
-    let h = bound_hue(self.units[0] + hue);
-    self.units.list[0].set(h);
+    self.units.list[0].increase(hue);
   }
 
   fn grayscale_simple(&mut self) {
@@ -55,8 +53,7 @@ impl ColorTransform for Hsl {
   /// Same result as `Rgb::invert`: hue is rotated by 180°,
   /// lightness is mirrored (`100 - l`), saturation is unchanged.
   fn invert(&mut self) {
-    let h = (self.units[0] + HUE_MAX * 0.5) % HUE_MAX;
-    self.units.list[0].set(h);
+    self.units.list[0].increase(HUE_MAX * 0.5);
     self.units.list[2].set(PERCENT_MAX - self.units[2]);
   }
 }
