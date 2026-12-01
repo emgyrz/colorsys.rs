@@ -24,20 +24,10 @@ pub fn normalize_ratio(val: f64) -> f64 {
 }
 
 
+/// Wraps `r` into `0..entire`. Non-finite input yields NaN instead of looping.
 pub fn bound(r: f64, entire: f64) -> f64 {
-  let mut n = r;
-  loop {
-    let less = n < ALL_MIN;
-    let bigger = n > entire;
-    if !less && !bigger {
-      break n;
-    }
-    if less {
-      n += entire;
-    } else {
-      n -= entire;
-    }
-  }
+  let n = r % entire;
+  if n < ALL_MIN { n + entire } else { n }
 }
 
 pub fn bound_ratio(r: f64) -> f64 {

@@ -27,7 +27,7 @@ pub fn rgb(s: &str) -> Result<(ColorTuple, Option<f64>), ParseError> {
   let mut nums = Vec::with_capacity(len);
   for (ind, n) in nums_str.iter().enumerate() {
     if let Ok(num) = n.parse::<f64>() {
-      let max = if ind == 4 { RATIO_MAX } else { RGB_UNIT_MAX };
+      let max = if ind == 3 { RATIO_MAX } else { RGB_UNIT_MAX };
       if num < ALL_MIN || num > max {
         return make_err();
       }

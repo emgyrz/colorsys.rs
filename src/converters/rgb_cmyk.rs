@@ -8,9 +8,12 @@ pub(crate) fn rgb_to_cmyk(rgb: &Rgb) -> Cmyk {
   let k = RATIO_MAX - rgb_r.max().0;
   let x = RATIO_MAX - k;
 
-  let c = (x - r) / x;
-  let m = (x - g) / x;
-  let y = (x - b) / x;
+  // pure black: c/m/y are undefined (0/0), use 0
+  let (c, m, y) = if x == 0.0 {
+    (0.0, 0.0, 0.0)
+  } else {
+    ((x - r) / x, (x - g) / x, (x - b) / x)
+  };
 
   CmykRatio::new(c, m, y, k, rgb.units.alpha.get_f64()).into()
 }
@@ -45,5 +48,12 @@ mod test {
     assert_eq!(cmyk.magenta().round(), 92.0);
     assert_eq!(cmyk.yellow().round(), 70.0);
     assert_eq!(cmyk.key().round(), 10.0);
+  }
+
+  #[test]
+  fn black_to_cmyk_test() {
+    let cmyk: Cmyk = rgb_to_cmyk(&Rgb::new(0.0, 0.0, 0.0, None));
+    let units: [f64; 4] = cmyk.into();
+    assert_eq!(units, [0.0, 0.0, 0.0, 100.0]);
   }
 }

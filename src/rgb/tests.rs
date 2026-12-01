@@ -56,6 +56,22 @@ fn from_str_tst() {
   assert!(parse_rgb("12,1,97)").is_err());
   assert!(parse_rgb("").is_err());
   assert!(parse_rgb("ffcc0g").is_err());
+  assert!(parse_rgb("rgba(1,2,3,200)").is_err());
+  assert!(parse_rgb("rgba(1,2,3,1.5)").is_err());
+}
+
+#[test]
+fn alpha_is_clamped() {
+  use crate::ColorAlpha;
+
+  let mut rgb = Rgb::default();
+  rgb.set_alpha(123.0);
+  assert_eq!(rgb.alpha(), 1.0);
+  rgb.set_alpha(-5.0);
+  assert_eq!(rgb.alpha(), 0.0);
+
+  assert_eq!(Rgb::new(1.0, 2.0, 3.0, Some(5.0)).alpha(), 1.0);
+  assert_eq!(Rgb::new(1.0, 2.0, 3.0, Some(-5.0)).alpha(), 0.0);
 }
 
 #[test]

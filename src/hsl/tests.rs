@@ -19,3 +19,20 @@ fn hsl_to_rgb() {
   let hsl_new = Hsl::from(&rgb);
   assert!(hsl_new.approx_eq(&hsl));
 }
+
+#[test]
+fn adjust_hue_wraps() {
+  use crate::ColorTransform;
+
+  let cases = [(10.0, 20.0, 30.0), (10.0, -20.0, 350.0), (10.0, 710.0, 0.0)];
+  for (start, amt, expected) in cases {
+    let mut hsl = Hsl::from((start, 50.0, 50.0));
+    hsl.adjust_hue(amt);
+    assert!((hsl.hue() - expected).abs() < 1e-9, "{}", hsl.hue());
+  }
+
+  // used to loop forever
+  let mut hsl = Hsl::default();
+  hsl.adjust_hue(1e20);
+  hsl.adjust_hue(f64::INFINITY);
+}

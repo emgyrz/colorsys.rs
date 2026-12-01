@@ -28,11 +28,15 @@ static B_REC2100_FACTOR: f64 = 0.0593;
 static REC2100_FACTORS: ColorTuple =
   (R_REC2100_FACTOR, G_REC2100_FACTOR, B_REC2100_FACTOR);
 
+/// Sets every channel to the weighted sum (luma) of the channels.
 fn mul(rgb: &mut Rgb, factors: ColorTuple) {
   let vals = &mut rgb.units.list;
-  vals[0].value *= factors.0;
-  vals[1].value *= factors.1;
-  vals[2].value *= factors.2;
+  let y = vals[0].value * factors.0
+    + vals[1].value * factors.1
+    + vals[2].value * factors.2;
+  vals[0].value = y;
+  vals[1].value = y;
+  vals[2].value = y;
 }
 
 fn rgb_to_grayscale_lum(rgb: &mut Rgb) {
@@ -72,5 +76,24 @@ pub fn rgb_grayscale(rgb: &mut Rgb, method: GrayScaleMethod) {
     GrayScaleMethod::Luminance => rgb_to_grayscale_lum(rgb),
     GrayScaleMethod::Rec709 => rgb_to_grayscale_rec709(rgb),
     GrayScaleMethod::Rec2100 => rgb_to_grayscale_rec2100(rgb),
+  }
+}
+
+#[cfg(test)]
+mod test {
+  use super::GrayScaleMethod::*;
+  use crate::Rgb;
+
+  #[test]
+  fn weighted_grayscale_is_gray() {
+    for (method, expected) in
+      [(Luminance, 124.2), (Rec709, 117.65), (Rec2100, 123.305)]
+    {
+      let mut rgb = Rgb::from((200.0, 100.0, 50.0));
+      rgb.grayscale(method);
+      for v in &rgb {
+        assert!((v - expected).abs() < 0.01, "{} != {}", v, expected);
+      }
+    }
   }
 }

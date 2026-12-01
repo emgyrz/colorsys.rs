@@ -12,12 +12,9 @@ pub(crate) struct Alpha {
 
 impl Alpha {
   pub(crate) fn set(&mut self, a: f64) {
-    if let Some(u) = &mut self.value {
-      u.set(a);
-    } else {
-      self.value = Some(Unit::new_ratio(a));
-    }
-    if self.value.unwrap().value.eq(&RATIO_MAX) {
+    let u = self.value.get_or_insert_with(|| Unit::new_ratio(RATIO_MAX));
+    u.set(a);
+    if u.value.eq(&RATIO_MAX) {
       self.value = None;
     }
   }
