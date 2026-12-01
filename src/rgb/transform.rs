@@ -32,17 +32,9 @@ impl ColorTransform for Rgb {
   }
 
   fn saturate(&mut self, sat: SaturationInSpace) {
-    match sat {
-      SaturationInSpace::Hsl(amt) => {
-        let mut hsl: Hsl = self.into();
-        hsl.set_saturation(hsl.saturation() + amt);
-        let new_rgb = Rgb::from(hsl);
-        self._apply_tuple(&new_rgb.into());
-      }
-      SaturationInSpace::Hsv(amt) => {
-        unimplemented!("{}", amt);
-      }
-    }
+    let mut hsl: Hsl = self.into();
+    hsl.saturate(sat);
+    self._apply_tuple(&Rgb::from(hsl).into());
   }
 
   fn adjust_hue(&mut self, hue: f64) {
@@ -94,5 +86,18 @@ mod test {
       rgb.lighten(amt);
       assert_eq!(as_rounded_rgb_tuple(&rgb.into()), result);
     }
+  }
+
+  #[test]
+  fn saturate_hsv_test() {
+    use crate::{ApproxEq, SaturationInSpace};
+
+    // rgb(63.75,191.25,63.75) == hsv(120,66.67%,75%)
+    let mut rgb = Rgb::from((63.75, 191.25, 63.75));
+    rgb.saturate(SaturationInSpace::Hsv(100.0 / 3.0));
+    assert!(rgb.approx_eq_clarify(&Rgb::from((0.0, 191.25, 0.0)), 1e-9));
+
+    rgb.saturate(SaturationInSpace::Hsv(-100.0));
+    assert!(rgb.approx_eq_clarify(&Rgb::from((191.25, 191.25, 191.25)), 1e-9));
   }
 }
