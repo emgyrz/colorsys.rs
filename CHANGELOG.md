@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-04)
+
+### Added
+- `Rgb::from_hex`: parses hex only (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`),
+  any other string is `ParseError::InvalidHex`. `parse` reads `rgb()` too.
+
 ## 1.0.0 (2026-12-04)
 
 ### Breaking changes

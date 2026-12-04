@@ -21,7 +21,9 @@ pub enum ParseError {
   /// with `hsl`.
   UnknownFormat,
   /// Looks like hex (starts with `#` or has only hex digits), but is not
-  /// `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.
+  /// `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. [`Rgb::from_hex`](crate::Rgb::from_hex) gives
+  /// it for
+  /// any string that is not hex.
   InvalidHex,
   /// Starts with `rgb`, but is not `rgb(r,g,b)` / `rgba(r,g,b,a)` with
   /// finite numbers. Numbers out of range are not an error, they are clamped.

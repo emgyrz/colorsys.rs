@@ -84,6 +84,31 @@ impl Rgb {
     }
   }
 
+  /// Parses hex only: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. `#` is
+  /// optional, case and surrounding whitespace are ignored. Any other string,
+  /// `rgb()` too, is [`ParseError::InvalidHex`].
+  ///
+  /// [`parse`](str::parse) reads the same hex and `rgb()` / `rgba()` as well;
+  /// use `from_hex` where only hex is allowed, e.g. in a config.
+  /// ```
+  /// use colorsys::{ParseError, Rgb};
+  ///
+  /// let c = Rgb::from_hex("#ff800066").unwrap();
+  /// assert_eq!(c.to_u8_alpha(), [255, 128, 0, 102]);
+  /// assert_eq!(Rgb::from_hex("F80"), Ok(Rgb::from([255, 136, 0])));
+  ///
+  /// assert_eq!(Rgb::from_hex("rgb(255,128,0)"), Err(ParseError::InvalidHex));
+  /// assert!("rgb(255,128,0)".parse::<Rgb>().is_ok());
+  /// ```
+  pub fn from_hex(s: &str) -> Result<Rgb, ParseError> {
+    let ([r, g, b], alpha) =
+      converters::hex_to_rgb(s.trim()).ok_or(ParseError::InvalidHex)?;
+    Ok(
+      Rgb::new(r.into(), g.into(), b.into())
+        .with_alpha(alpha.unwrap_or(RATIO_MAX)),
+    )
+  }
+
   /// `#rrggbb`, always 6 digits, units rounded to integers. **Alpha is
   /// dropped**: for a translucent color use
   /// [`to_hexa_string`](Rgb::to_hexa_string).
@@ -316,21 +341,20 @@ impl core::fmt::Display for Rgb {
 impl core::str::FromStr for Rgb {
   type Err = ParseError;
   fn from_str(s: &str) -> Result<Rgb, ParseError> {
-    let ([r, g, b], alpha) = if starts_with_ignore_case(s, "rgb") {
-      from_str::rgb(s).ok_or(ParseError::InvalidRgb)?
-    } else {
+    if starts_with_ignore_case(s, "rgb") {
+      let ([r, g, b], alpha) =
+        from_str::rgb(s).ok_or(ParseError::InvalidRgb)?;
+      return Ok(Rgb::new(r, g, b).with_alpha(alpha.unwrap_or(RATIO_MAX)));
+    }
+    Rgb::from_hex(s).map_err(|_| {
       let hex = s.trim();
-      let Some(([r, g, b], alpha)) = converters::hex_to_rgb(hex) else {
-        let looks_like_hex = hex.starts_with('#')
-          || !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit());
-        return Err(if looks_like_hex {
-          ParseError::InvalidHex
-        } else {
-          ParseError::UnknownFormat
-        });
-      };
-      ([r.into(), g.into(), b.into()], alpha)
-    };
-    Ok(Rgb::new(r, g, b).with_alpha(alpha.unwrap_or(RATIO_MAX)))
+      let looks_like_hex = hex.starts_with('#')
+        || !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit());
+      if looks_like_hex {
+        ParseError::InvalidHex
+      } else {
+        ParseError::UnknownFormat
+      }
+    })
   }
 }

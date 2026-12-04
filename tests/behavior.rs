@@ -264,3 +264,30 @@ fn hsl_approx_eq_wraps_hue() {
   // other units are not wrapped
   assert!(!a.approx_eq(&a.with_lightness(50.1)));
 }
+
+/// `Rgb::from_hex` reads the same hex as `parse` and nothing else.
+#[test]
+fn rgb_from_hex() {
+  use colorsys::ParseError;
+
+  for s in ["#f80", "F80", "#f808", "#ff8000", " #FF8000\n", "ff800088"] {
+    assert_eq!(Rgb::from_hex(s), s.parse::<Rgb>(), "{s:?}");
+    assert!(Rgb::from_hex(s).is_ok(), "{s:?}");
+  }
+  for s in [
+    "rgb(255,128,0)",
+    "rgba(1,2,3,0.5)",
+    "orange",
+    "",
+    "#",
+    "#ff800",
+    "##f80",
+    "#ff8000ff0",
+  ] {
+    assert_eq!(Rgb::from_hex(s), Err(ParseError::InvalidHex), "{s:?}");
+  }
+  // parse keeps its own error kinds
+  assert_eq!("orange".parse::<Rgb>(), Err(ParseError::UnknownFormat));
+  assert_eq!("#ff800".parse::<Rgb>(), Err(ParseError::InvalidHex));
+  assert_eq!("rgb(1,2)".parse::<Rgb>(), Err(ParseError::InvalidRgb));
+}

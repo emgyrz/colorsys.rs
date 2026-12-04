@@ -53,7 +53,8 @@
 //!
 //! [`Rgb`] parses hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`) and
 //! `rgb()` / `rgba()`, [`Hsl`] parses `hsl()` / `hsla()`. Errors are
-//! [`ParseError`].
+//! [`ParseError`]. Where only hex is allowed, use
+//! [`Rgb::from_hex`].
 //!
 //! ```
 //! use colorsys::{Hsl, ParseError, Rgb};
@@ -64,6 +65,7 @@
 //! assert_eq!(a, b.with_alpha(1.0));
 //!
 //! assert_eq!("orange".parse::<Rgb>(), Err(ParseError::UnknownFormat));
+//! assert_eq!(Rgb::from_hex("rgb(255,136,0)"), Err(ParseError::InvalidHex));
 //! ```
 //!
 //! # Conversion
