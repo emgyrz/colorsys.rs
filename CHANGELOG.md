@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 (2026-12-05)
+
+### Changed
+- Minimum supported Rust version is 1.85 instead of 1.88: the crate never
+  needed more.
+
 ## 1.1.0 (2026-12-04)
 
 ### Added

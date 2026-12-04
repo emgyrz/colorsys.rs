@@ -24,7 +24,7 @@ colors, hex and CSS strings. No required dependencies, works without `std`.**
 cargo add colorsys
 ```
 
-Requires Rust 1.88 or newer.
+Requires Rust 1.85 or newer.
 
 ## Quick start
 
@@ -136,10 +136,10 @@ colorsys = { version = "1", default-features = false, features = ["serde"] }
 [changelog]: https://github.com/emgyrz/colorsys.rs/blob/master/CHANGELOG.md
 [ci]: https://github.com/emgyrz/colorsys.rs/actions/workflows/tests.yml?query=branch%3Amaster
 [license]: https://github.com/emgyrz/colorsys.rs/blob/master/LICENSE
-[rust-version]: https://blog.rust-lang.org/2025/06/26/Rust-1.88.0/
+[rust-version]: https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/
 [crates-badge]: https://img.shields.io/crates/v/colorsys.svg
 [docs-badge]: https://img.shields.io/docsrs/colorsys
 [ci-badge]: https://github.com/emgyrz/colorsys.rs/actions/workflows/tests.yml/badge.svg?branch=master
-[msrv-badge]: https://img.shields.io/badge/rust-1.88%2B-orange.svg
+[msrv-badge]: https://img.shields.io/badge/rust-1.85%2B-orange.svg
 [downloads-badge]: https://img.shields.io/crates/d/colorsys.svg
 [license-badge]: https://img.shields.io/crates/l/colorsys.svg

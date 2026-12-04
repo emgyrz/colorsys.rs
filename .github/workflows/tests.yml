@@ -47,9 +47,9 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     # Keep in sync with rust-version in Cargo.toml.
-    - name: Install Rust 1.88
-      run: rustup toolchain install 1.88 --profile minimal
+    - name: Install Rust 1.85
+      run: rustup toolchain install 1.85 --profile minimal
     - name: Run tests on the MSRV
-      run: cargo +1.88 test --verbose --all-features
+      run: cargo +1.85 test --verbose --all-features
     - name: Build on the MSRV without default features
-      run: cargo +1.88 build --verbose --no-default-features
+      run: cargo +1.85 build --verbose --no-default-features

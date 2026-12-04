@@ -135,7 +135,11 @@ mod test {
     let mut values = vec![0.0, 0.49999999999999994, 254.5, 255.0];
     for k in 0..255 {
       let half = k as f64 + 0.5;
-      values.extend([half, half.next_down(), half.next_up()]);
+      // the neighbours of a positive `half`; `next_down` / `next_up` need
+      // Rust 1.86
+      let below = f64::from_bits(half.to_bits() - 1);
+      let above = f64::from_bits(half.to_bits() + 1);
+      values.extend([half, below, above]);
     }
     for v in values {
       let expected = v.round() as u8;
