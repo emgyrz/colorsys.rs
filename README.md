@@ -1,179 +1,145 @@
 # colorsys
 
-[![Crates.io](https://img.shields.io/crates/v/colorsys.svg)](https://crates.io/crates/colorsys/)
+[![crates.io][crates-badge]][crates.io]
+[![docs.rs][docs-badge]][docs.rs]
+[![CI][ci-badge]][ci]
+[![MSRV][msrv-badge]][rust-version]
+[![downloads][downloads-badge]][crates.io]
+[![license][license-badge]][license]
 
-A module for color conversion and mutation written in Rust. 
-For now works with next color models:
- - RGB(a)( as hexadecimal too)
- - HSL(a)
- - CMYK(a)
- - ANSI256 codes
+<p align="center">
+  <img src="https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/hue.svg" alt="Orange with its hue rotated in steps of 5 degrees">
+  <br>
+  <sub><code>orange.rotate_hue(deg)</code>, <code>deg</code> from 0 to 355 in steps of 5</sub>
+</p>
 
-[Documentation](https://docs.rs/colorsys)
+**Easy color conversion and manipulation for Rust: RGB, HSL, CMYK and ANSI 256
+colors, hex and CSS strings. No required dependencies, works without `std`.**
 
+[Documentation][docs.rs] · [Changelog][changelog] · [crates.io][crates.io]
 
+## Install
 
-## What It Can Do
-
-#### getters & setters
-```rust
-use colorsys::{Rgb, Hsl, ColorAlpha};
-
-let rgb = Rgb::from((57.3, 12.7, 53.0));
-let r = rgb.red();
-// 57.3
-
-let mut hsl = Hsl::default();
-// Hsl { h: 0, s: 0, l: 0, a: 1 }
-hsl.set_saturation(13.98);
-hsl.set_hue(305.71);
-hsl.set_alpha(0.75);
-// Hsl { h: 305.71, s: 13.98, l: 0, a: 0.75 }
+```sh
+cargo add colorsys
 ```
 
-#### conversion
-See `From/FromStr/Into` traits implementation in docs for more info
-```rust
-use colorsys::{Rgb, Hsl};
+Requires Rust 1.88 or newer.
 
-let rbga_tuple = (57.3, 12.7, 53.0, 0.33);
-let rgba = Rgb::from(&rbga_tuple);
-let hsla: Hsl = rgba.as_ref().into();
-// ~Hsl { h: 305.78, s: 63.71, l: 13.73, a: 0.33 }
+## Quick start
 
-let rgb_arr: [u8; 3] = Rgb::from(&hsla).into();
-// ~[57, 13, 53]
-
-let hsla_tuple: (f64,f64,f64,f64) = Hsl::from( Rgb::from(rgb_tuple) ).into();
-// ~Hsl { h: 305.78, s: 63.71, l: 13.73, a: 1 }
-
-let hex: String = rgba.to_hex_string();
-// #390d35
-
-//
-// From/Into
-//
-let rgb1 = Rgb::from_hex_str("37ea4c").unwrap();
-  
-let rgb2 = Rgb::from(
-Into::<[f32; 4]>::into(Rgb::from(
-  Into::<[u8; 3]>::into(
-    Rgb::from(
-      Into::<(i32,i32,i32)>::into(
-        Rgb::from(
-          Into::<[i64; 3]>::into(&rgb1)
-        )
-      )
-    )
-  )
-))
-);
-
-assert_eq!(rgb1, rgb2);
-
-//
-// Ratio
-//
-use colorsys::{RgbRatio, ApproxEq};
-let blue = Rgb::from([34, 111, 235]);
-
-let ratio: [f32; 4] = blue.as_ratio().into();
-// ~[0.133, 0.435, 0.922, 1.0]
-
-let converted: Rgb = RgbRatio::from(&ratio).into();
-assert!(blue.approx_eq_clarify(&converted, 0.0001));
-```
-
-
-#### modification
-See `ColorTransform/Add*/Sub*..` traits in docs for more
-```rust
-use colorsys::{Hsl, Rgb, ColorTransform,ColorAlpha, SaturationInSpace};
-
-let mut rgb: Rgb = (245.0,152.0,53.0).into();
-
-rgb.lighten(20.1);
-// ~Rgb { r: 249.83, g: 201.80, b: 150.67 }
-
-rgb.opacify(-0.7);
-rgb.saturate( SaturationInSpace::Hsl(-35.7) );
-// ~Rgb { r: 230.29, g: 201.19, b: 170.21, a: 0.3 }
-
-rgb.grayscale_simple();
-// ~Rgb { r: 200.255, g: 200.255, b: 200.255, a: 0.3 }
-
-
-let mut hsl = Hsl::from(&rgb);
-hsl.opacify(1.0);
-// ~Hsl { h: 0.0, s: 0.0, l: 78.53 }
-
-hsl.adjust_hue(231.99);
-hsl.saturate(SaturationInSpace::Hsl(55.7));
-
-let mut rgb2: Rgb = hsl.as_ref().into();
-// ~Rgb { r: 169.76, g: 177.9, b: 230.75}
-
-rgb2.invert();
-// ~Rgb { r: 85.24, g: 77.09, b: 24.25 }
-
-let rgb3 = rgb - rgb2;
-// ~Rgb { r: 115.01, g: 123.16, b: 176.0 }
-
-let hsl2 = hsl + rgb3.into();
-// ~Hsl { h: 0.0, s: 83.55, l: 100.0 }
-
-```
-
-#### parsing from string & css string representation
 ```rust
 use colorsys::{Hsl, Rgb};
-use std::str::FromStr;
 
-let s = "rgb(177, 255, 176)";
+let orange: Rgb = "#ff8000".parse().unwrap();
+assert_eq!(Hsl::from(orange).to_css_string(), "hsl(30,100%,50%)");
 
-let rgb: Rgb = s.parse().unwrap();
-
-rgb.to_css_string();
-// String: "rgb(177,255,176)"
-
-rgb.to_hex_string();
-// #b1ffb0
-
-Hsl::from_str("hsl(168, 52%, 42%)").unwrap().to_css_string();
-// String: hsl(168,52%,42%)
-
+let pale_blue = orange.rotate_hue(180.0).lighten(30.0).saturate(-40.0);
+assert_eq!(pale_blue.to_hex_string(), "#adcceb");
 ```
 
-## `no_std`
-Crate has a Cargo feature named `"std"` that is enabled by default.
-In order to use `colorsys` in a `no_std` context this feature needs to be disabled.
-Modify your dependency to opt out of enabled-by-default features.
+## Features
+
+- **Color models:** RGB, HSL, CMYK, all with alpha, and ANSI 256 terminal colors.
+- **Conversion** between every pair of them with `From` / `Into`.
+- **Parsing** of hex (`#f80`, `#ff8000cc`), `rgb()`, `rgba()`, `hsl()`, `hsla()`.
+- **Output** as hex, CSS strings, `[u8; 3]`, `[u8; 4]`, `[f64; 4]` and ratios
+  `0.0..=1.0`.
+- **Transformations** that chain: lighten, saturate, rotate hue, grayscale,
+  invert, opacify, and `with_*` to set one unit (`with_alpha(0.5)`).
+- **Constants:** constructors, getters and `with_*` are `const fn`, so
+  palettes and themes can be `const`.
+- **Forgiving values:** out-of-range units are clamped and hue wraps around
+  instead of failing.
+- **`no_std`** and optional **`serde`** support, no other dependencies.
+
+## Transformations
+
+Every transformation returns a new color, so they can be chained; `with_*`
+methods set one unit the same way. Colors can be constants.
+
+```rust
+use colorsys::Rgb;
+
+const ORANGE: Rgb = Rgb::new(255.0, 128.0, 0.0);
+
+let overlay = ORANGE.lighten(20.0).with_alpha(0.5);
+assert_eq!(overlay.to_css_string(), "rgba(255,179,102,0.5)");
+```
+
+In the table `orange` is `ORANGE`:
+
+|    | Code | Result |
+|----|------|--------|
+| ![#ff8000](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-ff8000.svg) | `orange` | `#ff8000` |
+| ![#ffb366](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-ffb366.svg) | `orange.lighten(20.0)` | `#ffb366` |
+| ![#994d00](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-994d00.svg) | `orange.lighten(-20.0)` | `#994d00` |
+| ![#bf8040](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-bf8040.svg) | `orange.saturate(-50.0)` | `#bf8040` |
+| ![#00ff80](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-00ff80.svg) | `orange.rotate_hue(120.0)` | `#00ff80` |
+| ![#808080](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-808080.svg) | `orange.grayscale()` | `#808080` |
+| ![#007fff](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-007fff.svg) | `orange.invert()` | `#007fff` |
+| ![#adcceb](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-adcceb.svg) | `orange.rotate_hue(180.0).lighten(30.0).saturate(-40.0)` | `#adcceb` |
+
+## Parsing and output
+
+```rust
+use colorsys::{Hsl, Rgb};
+
+let rgb: Rgb = "rgba(255, 128, 0, 0.5)".parse().unwrap();
+assert_eq!(rgb.to_hexa_string(), "#ff800080");
+assert_eq!(rgb.to_css_string(), "rgba(255,128,0,0.5)");
+assert_eq!(rgb.to_u8_alpha(), [255, 128, 0, 128]);
+
+let hsl: Hsl = "hsl(30, 100%, 50%)".parse().unwrap();
+assert_eq!(hsl.to_string(), "hsl(30,100%,50%)");
+```
+
+## Conversion
+
+```rust
+use colorsys::{Ansi256, Cmyk, Hsl, Rgb};
+
+let rgb = Rgb::from([255, 128, 0]);
+let hsl = Hsl::from(&rgb);
+let cmyk: Cmyk = hsl.into();
+assert_eq!(cmyk.to_css_string(), "device-cmyk(0% 50% 100% 0%)");
+assert_eq!(Ansi256::from(cmyk), Ansi256(208));
+```
+
+## Terminal colors
+
+```rust
+use colorsys::{Ansi256, Rgb};
+
+let code = Ansi256::from(Rgb::from([255, 128, 0])).0;
+println!("\x1b[38;5;{code}mOrange text\x1b[0m");
+```
+
+## Cargo features
+
+| Feature | Default | Description                                                            |
+|---------|---------|------------------------------------------------------------------------|
+| `std`   | yes     | Without it the crate is `no_std` (needs `alloc`).                      |
+| `serde` | no      | `Serialize` / `Deserialize` for every color type. Works without `std`. |
+
 ```toml
 [dependencies]
-colorsys = { version = "*", default-features = false }
+colorsys = { version = "1", default-features = false, features = ["serde"] }
 ```
 
-## Color unit ranges
-All color units is f64. Here are their ranges:
- - red: 0.0 - 255.0
- - green: 0.0 - 255.0
- - blue: 0.0 - 255.0
- - hue: 0.0 - 360.0 (degrees)
- - saturation: 0.0 - 100.0
- - lightness: 0.0 - 100.0
- - all in cmyk are: 0.0 - 100.0  
- - alpha: 0.0 - 1.0
- - ansi256 code is `u8`
+## License
 
+[MIT][license]
 
-If you specify a value that does not fit within these ranges, it is replaced
-with the minimum or maximum value. Hue is an angle, so it wraps around
-instead (`-10.0` becomes `350.0`, `370.0` becomes `10.0`). `NaN` becomes `0.0`.
-
-##### Enjoy using!
-
-### License
-
-This module is [MIT licensed](./LICENSE).
-
-
+[crates.io]: https://crates.io/crates/colorsys
+[docs.rs]: https://docs.rs/colorsys
+[changelog]: https://github.com/emgyrz/colorsys.rs/blob/master/CHANGELOG.md
+[ci]: https://github.com/emgyrz/colorsys.rs/actions/workflows/tests.yml?query=branch%3Amaster
+[license]: https://github.com/emgyrz/colorsys.rs/blob/master/LICENSE
+[rust-version]: https://blog.rust-lang.org/2025/06/26/Rust-1.88.0/
+[crates-badge]: https://img.shields.io/crates/v/colorsys.svg
+[docs-badge]: https://img.shields.io/docsrs/colorsys
+[ci-badge]: https://github.com/emgyrz/colorsys.rs/actions/workflows/tests.yml/badge.svg?branch=master
+[msrv-badge]: https://img.shields.io/badge/rust-1.88%2B-orange.svg
+[downloads-badge]: https://img.shields.io/crates/d/colorsys.svg
+[license-badge]: https://img.shields.io/crates/l/colorsys.svg

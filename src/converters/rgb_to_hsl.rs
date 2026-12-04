@@ -1,18 +1,25 @@
-use crate::Rgb;
-use crate::consts::{ALL_MIN, PERCENT_MAX};
-use crate::hsl::new_hsl_units;
-use crate::units::Units;
+use crate::consts::{ALL_MIN, PERCENT_MAX, RGB_UNIT_MAX};
+use crate::{Hsl, Rgb};
 
-pub fn rgb_to_hsl(rgb: &Rgb) -> Units {
-  let rgb_r = rgb.units.as_ratio();
+#[inline]
+pub fn rgb_to_hsl(rgb: &Rgb) -> Hsl {
+  let [red, green, blue] = rgb.to_array().map(|v| v / RGB_UNIT_MAX);
 
-  let (max, max_unit) = rgb_r.max();
-  let (min, _) = rgb_r.min();
+  // first of the maximal units wins, as red, green, blue
+  let (max, max_unit) = if red >= green && red >= blue {
+    (red, 0)
+  } else if green >= blue {
+    (green, 1)
+  } else {
+    (blue, 2)
+  };
+  let min = red.min(green).min(blue);
   let max_plus_min = max + min;
   let luminance = (max_plus_min) / 2.0;
 
   if max.eq(&min) {
-    return new_hsl_units(ALL_MIN, ALL_MIN, luminance * PERCENT_MAX);
+    return Hsl::new(ALL_MIN, ALL_MIN, luminance * PERCENT_MAX)
+      .with_alpha(rgb.a);
   }
 
   let max_min_delta = max - min;
@@ -21,8 +28,6 @@ pub fn rgb_to_hsl(rgb: &Rgb) -> Units {
   } else {
     max_min_delta / (max_plus_min)
   };
-
-  let [red, green, blue]: [f64; 3] = rgb_r.into();
 
   let hue = match max_unit {
     // red
@@ -39,26 +44,23 @@ pub fn rgb_to_hsl(rgb: &Rgb) -> Units {
     }
   };
 
-  new_hsl_units(hue * 60.0, saturation * PERCENT_MAX, luminance * PERCENT_MAX)
+  Hsl::new(hue * 60.0, saturation * PERCENT_MAX, luminance * PERCENT_MAX)
+    .with_alpha(rgb.a)
 }
 
 #[test]
 fn rgb_to_hsl_tst() {
-  use crate::{ApproxEq, ColorTuple, Rgb};
-  fn a(x: ColorTuple, y: ColorTuple) -> bool {
-    let from_rgb_u = rgb_to_hsl(&Rgb::from(x));
-    let hsl_u = new_hsl_units(y.0, y.1, y.2);
-    from_rgb_u.approx_eq_clarify(&hsl_u, 0.5)
-    // Rgb::from(x).approx_eq_clarify(&Hsl::from(y), 0.5)
-    // approx_tuple(&rgb_to_hsl(&Rgb::from(x)), &y, 0.5)
+  use crate::{Hsl, Rgb};
+  fn a(x: [f64; 3], y: [f64; 3]) -> bool {
+    rgb_to_hsl(&Rgb::from(x)).approx_eq_eps(&Hsl::from(y), 0.5)
   }
   let asserts = [
-    ((255.0, 255.0, 255.0), (0.0, 0.0, 100.0)),
-    ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
-    ((215.0, 231.0, 236.0), (194.0, 36.0, 88.0)),
-    ((108.0, 225.0, 36.0), (97.0, 76.0, 51.0)),
-    ((215.0, 0.0, 99.0), (332.0, 100.0, 42.0)),
-    ((10.0, 10.0, 10.0), (0.0, 0.0, 4.0)),
+    ([255.0, 255.0, 255.0], [0.0, 0.0, 100.0]),
+    ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
+    ([215.0, 231.0, 236.0], [194.0, 36.0, 88.0]),
+    ([108.0, 225.0, 36.0], [97.0, 76.0, 51.0]),
+    ([215.0, 0.0, 99.0], [332.0, 100.0, 42.0]),
+    ([10.0, 10.0, 10.0], [0.0, 0.0, 4.0]),
   ];
 
   asserts.iter().for_each(|tuples| {

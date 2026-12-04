@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "master", "dev" ]
   pull_request:
-    branches: [ "master" ]
+    branches: [ "master", "dev" ]
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,8 +15,41 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Run tests
-      run: cargo test --verbose
+    - uses: actions/checkout@v4
+    - name: Update toolchain
+      run: |
+        rustup update stable
+        rustup component add clippy
+    - name: Run tests with all features
+      run: cargo test --verbose --all-features
     - name: Run tests without default features
       run: cargo test --verbose --no-default-features
+    - name: Clippy with all features
+      run: cargo clippy --all-targets --all-features -- -D warnings
+    - name: Clippy without default features
+      run: cargo clippy --all-targets --no-default-features -- -D warnings
+    - name: Docs
+      run: cargo doc --no-deps --all-features
+      env:
+        RUSTDOCFLAGS: -D warnings
+    # The host target always has std, so a dependency that needs std would
+    # still build there. A bare-metal target has no std at all.
+    - name: Build for a target without std
+      run: |
+        rustup target add thumbv7em-none-eabihf
+        cargo build --verbose --no-default-features --target thumbv7em-none-eabihf
+        cargo build --verbose --no-default-features --features serde --target thumbv7em-none-eabihf
+
+  msrv:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    # Keep in sync with rust-version in Cargo.toml.
+    - name: Install Rust 1.88
+      run: rustup toolchain install 1.88 --profile minimal
+    - name: Run tests on the MSRV
+      run: cargo +1.88 test --verbose --all-features
+    - name: Build on the MSRV without default features
+      run: cargo +1.88 build --verbose --no-default-features

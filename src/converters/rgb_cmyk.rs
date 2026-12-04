@@ -1,11 +1,10 @@
-use crate::cmyk::CmykRatio;
 use crate::consts::{RATIO_MAX, RGB_UNIT_MAX};
 use crate::{Cmyk, Rgb};
 
+#[inline]
 pub(crate) fn rgb_to_cmyk(rgb: &Rgb) -> Cmyk {
-  let rgb_r = rgb.units.as_ratio();
-  let [r, g, b]: [f64; 3] = (&rgb_r).into();
-  let k = RATIO_MAX - rgb_r.max().0;
+  let [r, g, b] = rgb.to_array().map(|v| v / RGB_UNIT_MAX);
+  let k = RATIO_MAX - r.max(g).max(b);
   let x = RATIO_MAX - k;
 
   // pure black: c/m/y are undefined (0/0), use 0
@@ -15,14 +14,15 @@ pub(crate) fn rgb_to_cmyk(rgb: &Rgb) -> Cmyk {
     ((x - r) / x, (x - g) / x, (x - b) / x)
   };
 
-  CmykRatio::new(c, m, y, k, rgb.units.alpha.get_f64()).into()
+  Cmyk::from_ratio_alpha([c, m, y, k, rgb.a])
 }
 
+#[inline]
 pub(crate) fn cmyk_to_rgb(cmyk: &Cmyk) -> Rgb {
-  let [c, m, y, k]: [f64; 4] = cmyk.units.as_ratio().into();
+  let [c, m, y, k] = cmyk.to_ratio();
   let x = RGB_UNIT_MAX * (1.0 - k);
 
-  Rgb::new((1.0 - c) * x, (1.0 - m) * x, (1.0 - y) * x, cmyk.units.alpha.get())
+  Rgb::new((1.0 - c) * x, (1.0 - m) * x, (1.0 - y) * x).with_alpha(cmyk.a)
 }
 
 #[allow(clippy::float_cmp)]
@@ -33,16 +33,14 @@ mod test {
 
   #[test]
   fn cmyk_to_rbg_test() {
-    let cmyk = Cmyk::new(70.0, 23.0, 11.0, 55.0, None);
+    let cmyk = Cmyk::new(70.0, 23.0, 11.0, 55.0);
     let rgb: Rgb = cmyk_to_rgb(&cmyk);
-    assert_eq!(rgb.units[0].round(), 34.0);
-    assert_eq!(rgb.units[1].round(), 88.0);
-    assert_eq!(rgb.units[2].round(), 102.0);
+    assert_eq!(rgb.to_u8(), [34, 88, 102]);
   }
 
   #[test]
   fn rbg_to_cmyk_test() {
-    let rgb = Rgb::new(230.0, 19.0, 70.0, None);
+    let rgb = Rgb::new(230.0, 19.0, 70.0);
     let cmyk: Cmyk = rgb_to_cmyk(&rgb);
     assert_eq!(cmyk.cyan().round(), 0.0);
     assert_eq!(cmyk.magenta().round(), 92.0);
@@ -52,8 +50,7 @@ mod test {
 
   #[test]
   fn black_to_cmyk_test() {
-    let cmyk: Cmyk = rgb_to_cmyk(&Rgb::new(0.0, 0.0, 0.0, None));
-    let units: [f64; 4] = cmyk.into();
-    assert_eq!(units, [0.0, 0.0, 0.0, 100.0]);
+    let cmyk: Cmyk = rgb_to_cmyk(&Rgb::new(0.0, 0.0, 0.0));
+    assert_eq!(cmyk.to_array(), [0.0, 0.0, 0.0, 100.0]);
   }
 }

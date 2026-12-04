@@ -1,111 +1,92 @@
-use crate::cmyk::CmykRatio;
 use crate::converters::{cmyk_to_rgb, rgb_to_cmyk};
-use crate::{Cmyk, Rgb};
+use crate::{Cmyk, Hsl, Rgb};
 
-fn cmyk_from_ratio(r: &CmykRatio) -> Cmyk {
-  let mut u = r.units.clone();
-  for v in &mut u.list {
-    v.turn_into_percent();
-  }
-  Cmyk::from_units(u)
-}
-
-impl From<&CmykRatio> for Cmyk {
-  fn from(r: &CmykRatio) -> Self {
-    cmyk_from_ratio(r)
-  }
-}
-
-impl From<&mut CmykRatio> for Cmyk {
-  fn from(r: &mut CmykRatio) -> Self {
-    cmyk_from_ratio(r)
-  }
-}
-
-impl From<CmykRatio> for Cmyk {
-  fn from(r: CmykRatio) -> Self {
-    cmyk_from_ratio(&r)
-  }
-}
-
-fn cmyk_to_ratio(cmyk: &Cmyk) -> CmykRatio {
-  CmykRatio::from_units(cmyk.units.as_ratio())
-}
-
-impl From<&Cmyk> for CmykRatio {
-  fn from(r: &Cmyk) -> Self {
-    cmyk_to_ratio(r)
-  }
-}
-
-impl From<&mut Cmyk> for CmykRatio {
-  fn from(r: &mut Cmyk) -> Self {
-    cmyk_to_ratio(r)
-  }
-}
-
-impl From<Cmyk> for CmykRatio {
-  fn from(r: Cmyk) -> Self {
-    cmyk_to_ratio(&r)
-  }
-}
-
-impl From<&mut Rgb> for Cmyk {
-  fn from(rgb: &mut Rgb) -> Self {
-    rgb_to_cmyk(rgb)
-  }
-}
-
+/// Naive conversion without a color profile: `k = 1 - max(r, g, b)`.
+/// Pure black is `[0, 0, 0, 100]`. Alpha is kept.
+/// ```
+/// use colorsys::{Cmyk, Rgb};
+/// assert_eq!(Cmyk::from(Rgb::from([255, 0, 0])).to_array(), [0.0, 100.0, 100.0, 0.0]);
+/// ```
 impl From<&Rgb> for Cmyk {
+  #[inline]
   fn from(rgb: &Rgb) -> Self {
     rgb_to_cmyk(rgb)
   }
 }
 
 impl From<Rgb> for Cmyk {
+  #[inline]
   fn from(rgb: Rgb) -> Self {
     rgb_to_cmyk(&rgb)
   }
 }
 
-impl From<&mut Cmyk> for Rgb {
-  fn from(cmyk: &mut Cmyk) -> Self {
-    cmyk_to_rgb(cmyk)
-  }
-}
-
+/// Naive conversion without a color profile: `r = 255 (1 - c)(1 - k)`, etc.
+/// Alpha is kept.
 impl From<&Cmyk> for Rgb {
+  #[inline]
   fn from(cmyk: &Cmyk) -> Self {
     cmyk_to_rgb(cmyk)
   }
 }
 
 impl From<Cmyk> for Rgb {
+  #[inline]
   fn from(cmyk: Cmyk) -> Self {
     cmyk_to_rgb(&cmyk)
   }
 }
 
+/// Through `Rgb`: the same as `Cmyk::from(Rgb::from(hsl))`. Alpha is kept.
+impl From<&Hsl> for Cmyk {
+  #[inline]
+  fn from(hsl: &Hsl) -> Self {
+    Cmyk::from(Rgb::from(hsl))
+  }
+}
+
+impl From<Hsl> for Cmyk {
+  #[inline]
+  fn from(hsl: Hsl) -> Self {
+    Cmyk::from(&hsl)
+  }
+}
+
+/// Through `Rgb`: the same as `Hsl::from(Rgb::from(cmyk))`. Alpha is kept.
+impl From<&Cmyk> for Hsl {
+  #[inline]
+  fn from(cmyk: &Cmyk) -> Self {
+    Hsl::from(Rgb::from(cmyk))
+  }
+}
+
+impl From<Cmyk> for Hsl {
+  #[inline]
+  fn from(cmyk: Cmyk) -> Self {
+    Hsl::from(&cmyk)
+  }
+}
+
+/// Cyan, magenta, yellow and key; opaque.
 impl From<[f64; 4]> for Cmyk {
-  fn from(a: [f64; 4]) -> Self {
-    Cmyk::new(a[0], a[1], a[2], a[3], None)
+  #[inline]
+  fn from([c, m, y, k]: [f64; 4]) -> Self {
+    Cmyk::new(c, m, y, k)
   }
 }
 
-impl From<&[f64; 4]> for Cmyk {
-  fn from(a: &[f64; 4]) -> Self {
-    Cmyk::new(a[0], a[1], a[2], a[3], None)
+impl Cmyk {
+  /// Cyan, magenta, yellow and key.
+  #[inline]
+  #[must_use]
+  pub const fn to_array(&self) -> [f64; 4] {
+    [self.c, self.m, self.y, self.k]
   }
-}
 
-impl Into<[f64; 4]> for Cmyk {
-  fn into(self: Cmyk) -> [f64; 4] {
-    self.units.into()
-  }
-}
-
-impl Into<[f64; 4]> for &Cmyk {
-  fn into(self) -> [f64; 4] {
-    self.units.clone().into()
+  /// Cyan, magenta, yellow, key and alpha.
+  #[inline]
+  #[must_use]
+  pub const fn to_array_alpha(&self) -> [f64; 5] {
+    [self.c, self.m, self.y, self.k, self.a]
   }
 }

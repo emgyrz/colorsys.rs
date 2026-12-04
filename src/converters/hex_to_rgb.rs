@@ -1,15 +1,13 @@
-use err::{ParseError, make_parse_err};
-
-use crate::{consts::RGB_UNIT_MAX, err};
+use crate::consts::RGB_UNIT_MAX;
 
 const HASH: u8 = b'#';
 const HEX_BYTES_BUFF_SIZE: usize = 8;
 const MAX_HEX_BYTE: u8 = b'f';
 
-pub(crate) fn hex_to_rgb(
-  s: &str,
-) -> Result<([u32; 3], Option<f64>), ParseError> {
-  from_hex(s.as_bytes()).map_err(|_| make_parse_err(s, "hex"))
+/// `None` if `s` is not `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`
+/// (`#` is optional).
+pub(crate) fn hex_to_rgb(s: &str) -> Option<([u32; 3], Option<f64>)> {
+  from_hex(s.as_bytes()).ok()
 }
 
 fn from_hex(s: &[u8]) -> Result<([u32; 3], Option<f64>), ()> {

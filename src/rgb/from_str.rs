@@ -1,43 +1,24 @@
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
-use consts::{ALL_MIN, RATIO_MAX, RGB_UNIT_MAX};
+use crate::common::split_css_fn;
 
-use crate::err::{ParseError, make_parse_err};
-use crate::{ColorTuple, consts};
+/// `None` if `s` is not `rgb(r,g,b)` / `rgba(r,g,b,a)` with finite numbers.
+/// Values out of range are returned as is and clamped by the caller.
+pub fn rgb(s: &str) -> Option<([f64; 3], Option<f64>)> {
+  let lower = s.to_lowercase();
+  let (args, with_alpha) = split_css_fn(&lower, "rgb")?;
 
-pub fn rgb(s: &str) -> Result<(ColorTuple, Option<f64>), ParseError> {
-  let make_err = || Err(make_parse_err(s, "rgb or rgba"));
-  let s = s.trim().to_lowercase().replace(' ', "");
-  let is_rgb = s.starts_with("rgb(");
-  let is_rgba = s.starts_with("rgba(");
-  let is_ends_with_bracket = s.ends_with(')');
-
-  if (!is_rgb && !is_rgba) || !is_ends_with_bracket {
-    return make_err();
-  }
-  let start_ind = if is_rgb { 4 } else { 5 };
-  let s = &s[start_ind..s.len() - 1];
-  let nums_str = s.split(',').collect::<Vec<&str>>();
-  let len = nums_str.len();
-  if (is_rgb && len != 3) || (is_rgba && len != 4) {
-    return make_err();
-  }
-
-  let mut nums = Vec::with_capacity(len);
-  for (ind, n) in nums_str.iter().enumerate() {
-    if let Ok(num) = n.parse::<f64>() {
-      let max = if ind == 3 { RATIO_MAX } else { RGB_UNIT_MAX };
-      if num < ALL_MIN || num > max {
-        return make_err();
-      }
-      nums.push(num)
-    } else {
-      return make_err();
+  let mut nums = Vec::with_capacity(args.len());
+  for arg in &args {
+    match arg.parse::<f64>() {
+      // `inf` and `NaN` are rejected
+      Ok(num) if num.is_finite() => nums.push(num),
+      _ => return None,
     }
   }
-  let rgb = (nums[0], nums[1], nums[2]);
-  let alpha = if is_rgba { Some(nums[len - 1]) } else { None };
+  let rgb = [nums[0], nums[1], nums[2]];
+  let alpha = if with_alpha { Some(nums[3]) } else { None };
 
-  Ok((rgb, alpha))
+  Some((rgb, alpha))
 }

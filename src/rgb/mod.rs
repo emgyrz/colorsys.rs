@@ -2,15 +2,13 @@
 use alloc::string::String;
 
 pub use grayscale::GrayScaleMethod;
-use grayscale::rgb_grayscale;
-pub use ratio::RgbRatio;
 
-use crate::common::tuple_to_string;
+use crate::common::approx::{DEFAULT_APPROX_EQ_PRECISION, approx_arrays};
+use crate::common::{f64_round, starts_with_ignore_case};
+use crate::consts::{RATIO_MAX, RGB_UNIT_MAX};
+use crate::converters;
 use crate::err::ParseError;
-use crate::units::{Alpha, GetColorUnits, Unit, Units};
-use crate::{
-  ColorAlpha, ColorTuple, ColorTupleA, ColorUnitsIter, Hsl, converters,
-};
+use crate::normalize::{normalize_ratio, normalize_rgb_unit, round_ratio};
 
 #[cfg(test)]
 mod tests;
@@ -18,164 +16,247 @@ mod tests;
 mod from;
 mod from_str;
 mod grayscale;
-mod ops;
-mod ratio;
 mod transform;
 
-/// The RGB color model.
+/// The RGB color model: red, green and blue from `0.0` to `255.0` and alpha
+/// from `0.0` (transparent) to `1.0` (opaque, the default).
 ///
-/// Has red, green, blue and optional `alpha` channel fields.
-/// Red, green, blue values are stored between 0.0 and 255.0, alpha is between 0.0 and 1.0.
-/// If inputted or received values are exceeds the allowed value, or is less than zero
-/// it will be equalize to limit.
+/// Values out of range are clamped wherever they come from (`new`, `From`,
+/// setters, parsing, transformations); `NaN` becomes `0.0`.
 ///
 /// # Example
 /// ```
-/// use colorsys::{Rgb, Hsl, prelude::*};
-/// let mut rgb1 = Rgb::from((100.0, 255.0, 17.0));
-/// // Rgb { r: 100.0, g: 255.0, b: 17.0, a: None }
+/// use colorsys::Rgb;
 ///
-/// let green = rgb1.green();
-/// // 255.0
+/// let mut c = Rgb::new(255.0, 128.0, 0.0);
+/// assert_eq!(c.green(), 128.0);
 ///
-/// rgb1.set_red(108.3);
-/// // Rgb { r: 108.3, g: 255.0, b: 17.0, .. }
+/// c.set_blue(300.0); // out of range: clamped
+/// assert_eq!(c.blue(), 255.0);
 ///
-/// let mut hsl: Hsl = rgb1.into();
-/// // ~Hsl { h: 96.98, s: 100.0, l: 53.333, .. }
-///
-/// hsl.saturate( SaturationInSpace::Hsl(-57.901) );
-/// // ~Hsl { h: 96.98, s: 42.099, l: 53.333, .. }
-///
-/// let mut rgb2 = Rgb::from(&hsl);
-/// // ~Rgb { r: 124.34, g: 186.1, b: 85.9, .. }
-///
-/// let rgb2tuple: (f64,f64,f64) = rgb2.as_ref().into();
-/// // (124.34, 186.1,85.9)
-///
-/// rgb2 += Rgb::from_hex_str("#35f15b").unwrap();;
-/// // ~Rgb { r: 177.33, g: 255.0, b: 176.902, .. }
-///
-/// rgb2.set_green(-150.0);
-/// assert_eq!(rgb2.green(), 0.0);
-///
-/// rgb2.lighten(-13.123);
-/// // ~Rgb { r: 110.41, g: 0.0, b: 110.1, .. }
-///
-/// rgb2.grayscale_simple();
-/// // ~Rgb { r: 55.2, g: 55.2, b: 55.2, .. }
-///
-/// let css_string = rgb2.to_css_string();
-/// assert_eq!(css_string, "rgb(55,55,55)");
+/// let c = c.with_red(0.0).lighten(-20.0).with_alpha(0.5);
+/// assert_eq!(c.to_css_string(), "rgba(0,77,153,0.5)");
 /// ```
-///
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(from = "RgbSerde"))]
 pub struct Rgb {
-  pub(crate) units: Units,
+  pub(crate) r: f64,
+  pub(crate) g: f64,
+  pub(crate) b: f64,
+  /// `1.0` for an opaque color
+  pub(crate) a: f64,
 }
 
-iter_def!(Rgb);
+serde_def!(Rgb, RgbSerde, 3, [r, g, b]);
+ratio_def!(
+  Rgb,
+  3,
+  4,
+  [RGB_UNIT_MAX, RGB_UNIT_MAX, RGB_UNIT_MAX],
+  r#"use colorsys::Rgb;
 
-pub(crate) fn new_rgb_units(r: f64, g: f64, b: f64) -> Units {
-  let ul =
-    [Unit::new_rgb(r), Unit::new_rgb(g), Unit::new_rgb(b), Unit::default()];
-  Units { len: 3, list: ul, alpha: Alpha::default() }
-}
+let rgb = Rgb::from_ratio([1.0, 0.5, 0.0]);
+assert_eq!(rgb, Rgb::from([255.0, 127.5, 0.0]));
+assert_eq!(rgb.to_ratio(), [1.0, 0.5, 0.0]);
+
+let rgba = Rgb::from_ratio_alpha([1.0, 0.5, 0.0, 0.3]);
+assert_eq!(rgba.to_ratio_alpha(), [1.0, 0.5, 0.0, 0.3]);"#
+);
 
 impl Rgb {
-  fn _apply_tuple(&mut self, t: &ColorTuple) {
-    self.units.list[0].value = t.0;
-    self.units.list[1].value = t.1;
-    self.units.list[2].value = t.2;
-  }
-
-  pub(crate) fn from_units(u: Units) -> Self {
-    Rgb { units: u }
-  }
-
-  pub fn new(r: f64, g: f64, b: f64, a: Option<f64>) -> Rgb {
-    let mut units = new_rgb_units(r, g, b);
-    units.alpha.set_opt(a);
-    units.restrict();
-    Rgb { units }
-  }
-
-  pub fn from_hex_str(s: &str) -> Result<Rgb, ParseError> {
-    let (tuple, alpha) = converters::hex_to_rgb(s)?;
-    let mut rgb = Rgb::from(&tuple);
-    if let Some(a) = alpha {
-      rgb.set_alpha(a);
+  /// Opaque color; out-of-range units are clamped. Add alpha with
+  /// [`with_alpha`](Rgb::with_alpha).
+  /// ```
+  /// use colorsys::Rgb;
+  /// let c = Rgb::new(255.0, 127.5, 0.0).with_alpha(0.5);
+  /// assert_eq!(c.to_array(), [255.0, 127.5, 0.0]);
+  /// assert_eq!(c.alpha(), 0.5);
+  /// ```
+  #[inline]
+  #[must_use]
+  pub const fn new(r: f64, g: f64, b: f64) -> Rgb {
+    Rgb {
+      r: normalize_rgb_unit(r),
+      g: normalize_rgb_unit(g),
+      b: normalize_rgb_unit(b),
+      a: RATIO_MAX,
     }
-    Ok(rgb)
   }
 
+  /// `#rrggbb`, always 6 digits, units rounded to integers. **Alpha is
+  /// dropped**: for a translucent color use
+  /// [`to_hexa_string`](Rgb::to_hexa_string).
+  /// ```
+  /// use colorsys::Rgb;
+  /// let c = Rgb::new(255.0, 128.0, 0.0).with_alpha(0.4);
+  /// assert_eq!(c.to_hex_string(), "#ff8000");
+  /// assert_eq!(c.to_hexa_string(), "#ff800066");
+  /// ```
+  #[must_use]
   pub fn to_hex_string(&self) -> String {
-    converters::rgb_to_hex(&self.into())
+    converters::rgb_to_hex(self)
   }
 
+  /// `#rrggbbaa`, always 8 digits, even for an opaque color (`ff` alpha).
+  /// ```
+  /// use colorsys::Rgb;
+  /// assert_eq!(Rgb::new(255.0, 128.0, 0.0).to_hexa_string(), "#ff8000ff");
+  /// ```
+  #[must_use]
   pub fn to_hexa_string(&self) -> String {
-    converters::rgb_to_hexa(&self.into())
+    converters::rgb_to_hexa(self)
   }
 
-  pub fn red(&self) -> f64 {
-    self.units[0]
+  /// Red, `0.0..=255.0`.
+  #[inline]
+  #[must_use]
+  pub const fn red(&self) -> f64 {
+    self.r
   }
-  pub fn green(&self) -> f64 {
-    self.units[1]
+  /// Green, `0.0..=255.0`.
+  #[inline]
+  #[must_use]
+  pub const fn green(&self) -> f64 {
+    self.g
   }
-  pub fn blue(&self) -> f64 {
-    self.units[2]
-  }
-
-  #[deprecated(since = "0.7.0", note = "Please use `red` instead")]
-  pub fn get_red(&self) -> f64 {
-    self.red()
-  }
-  #[deprecated(since = "0.7.0", note = "Please use `green` instead")]
-  pub fn get_green(&self) -> f64 {
-    self.green()
-  }
-  #[deprecated(since = "0.7.0", note = "Please use `blue` instead")]
-  pub fn get_blue(&self) -> f64 {
-    self.blue()
+  /// Blue, `0.0..=255.0`.
+  #[inline]
+  #[must_use]
+  pub const fn blue(&self) -> f64 {
+    self.b
   }
 
-  pub fn set_red(&mut self, val: f64) {
-    self.units.list[0].set(val);
+  /// Sets red; clamped to `0.0..=255.0`, `NaN` becomes `0.0`.
+  #[inline]
+  pub const fn set_red(&mut self, val: f64) {
+    self.r = normalize_rgb_unit(val);
   }
-  pub fn set_green(&mut self, val: f64) {
-    self.units.list[1].set(val);
+  /// Sets green; clamped to `0.0..=255.0`, `NaN` becomes `0.0`.
+  #[inline]
+  pub const fn set_green(&mut self, val: f64) {
+    self.g = normalize_rgb_unit(val);
   }
-  pub fn set_blue(&mut self, val: f64) {
-    self.units.list[2].set(val);
+  /// Sets blue; clamped to `0.0..=255.0`, `NaN` becomes `0.0`.
+  #[inline]
+  pub const fn set_blue(&mut self, val: f64) {
+    self.b = normalize_rgb_unit(val);
   }
 
-  /// Returns a String that can be used in CSS.
-  /// # Example
+  /// The same color with red `val`, clamped like in [`set_red`](Rgb::set_red).
   /// ```
-  /// use colorsys::{Rgb};
+  /// use colorsys::Rgb;
   ///
-  /// let rgb = Rgb::from([55.0,31.1, 201.9]);
-  /// assert_eq!(rgb.to_css_string(), "rgb(55,31,202)");
+  /// let c = Rgb::from([255, 128, 0]).with_red(0.0).with_blue(300.0);
+  /// assert_eq!(c.to_array(), [0.0, 128.0, 255.0]);
   /// ```
+  #[must_use]
+  #[inline]
+  pub const fn with_red(mut self, val: f64) -> Rgb {
+    self.set_red(val);
+    self
+  }
+  /// The same color with green `val`, clamped like in
+  /// [`set_green`](Rgb::set_green).
+  #[must_use]
+  #[inline]
+  pub const fn with_green(mut self, val: f64) -> Rgb {
+    self.set_green(val);
+    self
+  }
+  /// The same color with blue `val`, clamped like in
+  /// [`set_blue`](Rgb::set_blue).
+  #[must_use]
+  #[inline]
+  pub const fn with_blue(mut self, val: f64) -> Rgb {
+    self.set_blue(val);
+    self
+  }
+
+  /// Alpha channel, from `0.0` (transparent) to `1.0` (opaque).
+  #[inline]
+  #[must_use]
+  pub const fn alpha(&self) -> f64 {
+    self.a
+  }
+
+  /// Sets alpha. Values out of `0.0..=1.0` are clamped, `NaN` becomes `0.0`.
+  /// ```
+  /// use colorsys::Rgb;
+  /// let mut c = Rgb::default();
+  /// c.set_alpha(0.45);
+  /// assert_eq!(c.alpha(), 0.45);
+  /// c.set_alpha(123.0);
+  /// assert_eq!(c.alpha(), 1.0);
+  /// ```
+  #[inline]
+  pub const fn set_alpha(&mut self, a: f64) {
+    self.a = normalize_ratio(a);
+  }
+
+  /// The same color with alpha `a`, clamped like in
+  /// [`set_alpha`](Rgb::set_alpha).
+  #[must_use]
+  #[inline]
+  pub const fn with_alpha(mut self, a: f64) -> Rgb {
+    self.set_alpha(a);
+    self
+  }
+
+  /// Adds `amt` to alpha (negative makes the color more transparent).
+  /// The result is clamped like in [`set_alpha`](Rgb::set_alpha).
+  /// ```
+  /// use colorsys::Rgb;
+  /// let c = Rgb::default().opacify(-0.3);
+  /// assert!((c.alpha() - 0.7).abs() < 1e-12);
+  /// ```
+  #[must_use]
+  #[inline]
+  pub const fn opacify(self, amt: f64) -> Rgb {
+    let a = self.a + amt;
+    self.with_alpha(a)
+  }
+
+  /// `true` if every unit and alpha differ by at most `1e-9`.
+  /// To compare different color models, convert first:
+  /// `rgb.approx_eq(&Rgb::from(hsl))`.
+  #[must_use]
+  pub fn approx_eq(&self, other: &Rgb) -> bool {
+    approx_arrays(
+      self.to_array_alpha(),
+      other.to_array_alpha(),
+      DEFAULT_APPROX_EQ_PRECISION,
+    )
+  }
+
+  /// `true` if every unit and alpha differ by at most `precision`.
+  /// ```
+  /// use colorsys::Rgb;
+  /// let a = Rgb::from([10.0, 20.0, 30.0]);
+  /// let b = Rgb::from([10.0, 20.0, 30.001]);
+  /// assert!(!a.approx_eq(&b));
+  /// assert!(a.approx_eq_eps(&b, 0.01));
+  /// ```
+  #[must_use]
+  pub fn approx_eq_eps(&self, other: &Rgb, precision: f64) -> bool {
+    approx_arrays(self.to_array_alpha(), other.to_array_alpha(), precision)
+  }
+
+  /// `rgb(r,g,b)`, or `rgba(r,g,b,a)` if alpha rounded to hundredths is below
+  /// `1`. Units are rounded to integers.
+  /// ```
+  /// use colorsys::Rgb;
+  /// let rgb = Rgb::from([55.0, 31.1, 201.9]);
+  /// assert_eq!(rgb.to_css_string(), "rgb(55,31,202)");
+  /// assert_eq!(rgb.with_alpha(0.456).to_css_string(), "rgba(55,31,202,0.46)");
+  /// ```
+  #[must_use]
   pub fn to_css_string(&self) -> String {
-    let t: ColorTupleA = self.into();
-    tuple_to_string(&t, "rgb")
-  }
-
-  pub fn grayscale(&mut self, method: GrayScaleMethod) {
-    rgb_grayscale(self, method);
-  }
-
-  /// Returns an iterator over three color units and the possibly alpha value.
-  pub fn iter(&self) -> ColorUnitsIter {
-    ColorUnitsIter::from_units(&self.units)
-  }
-
-  /// Returns an RGB representation with values converted to floar from 0.0 to 1.0
-  pub fn as_ratio(&self) -> RgbRatio {
-    RgbRatio::from_units(self.units.as_ratio())
+    let [r, g, b] = self.to_array().map(f64_round);
+    match round_ratio(self.a) {
+      RATIO_MAX => format!("rgb({r},{g},{b})"),
+      a => format!("rgba({r},{g},{b},{a})"),
+    }
   }
 }
 
@@ -184,29 +265,27 @@ impl Rgb {
 //
 // Default
 //
+/// Opaque black: `Rgb::new(0.0, 0.0, 0.0)`.
 impl Default for Rgb {
   fn default() -> Rgb {
-    Rgb::from_units(new_rgb_units(0.0, 0.0, 0.0))
+    Rgb::new(0.0, 0.0, 0.0)
   }
 }
 
-//
-//
-//
-// AsRef<Rgb>
-//
-impl AsRef<Rgb> for Rgb {
-  fn as_ref(&self) -> &Rgb {
-    self
-  }
-}
-
-impl GetColorUnits for Rgb {
-  fn get_units(&self) -> &Units {
-    &self.units
-  }
-  fn get_units_mut(&mut self) -> &mut Units {
-    &mut self.units
+/// Formats the color as a CSS string, same as
+/// [`to_css_string`](Rgb::to_css_string).
+/// Width, fill and alignment are supported.
+///
+/// ```
+/// use colorsys::Rgb;
+///
+/// let color = Rgb::new(255.0, 128.4, 0.0).with_alpha(0.5);
+/// assert_eq!(color.to_string(), "rgba(255,128,0,0.5)");
+/// assert_eq!(format!("[{:>20}]", color), format!("[{:>20}]", "rgba(255,128,0,0.5)"));
+/// ```
+impl core::fmt::Display for Rgb {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    f.pad(&self.to_css_string())
   }
 }
 
@@ -215,14 +294,43 @@ impl GetColorUnits for Rgb {
 //
 // FromStr
 //
+/// Parses hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`; `#` is optional)
+/// and CSS `rgb(r,g,b)` / `rgba(r,g,b,a)`. Case and surrounding whitespace
+/// are ignored. Numbers out of range are clamped, not rejected; non-finite
+/// ones (`inf`, `nan`, `1e999`) are an error.
+/// ```
+/// use colorsys::Rgb;
+///
+/// let a: Rgb = "#ff8000".parse().unwrap();
+/// let b: Rgb = "rgb(255, 128, 0)".parse().unwrap();
+/// assert_eq!(a, b);
+///
+/// let c: Rgb = "FF800066".parse().unwrap();
+/// assert_eq!(c.to_hexa_string(), "#ff800066");
+///
+/// let clamped: Rgb = "rgba(300, -5, 0, 1.5)".parse().unwrap();
+/// assert_eq!(clamped.to_css_string(), "rgb(255,0,0)");
+///
+/// assert!("orange".parse::<Rgb>().is_err());
+/// ```
 impl core::str::FromStr for Rgb {
   type Err = ParseError;
   fn from_str(s: &str) -> Result<Rgb, ParseError> {
-    let (tuple, alpha) = from_str::rgb(s)?;
-    let mut rgb = Rgb::from(&tuple);
-    if let Some(a) = alpha {
-      rgb.set_alpha(a);
-    }
-    Ok(rgb)
+    let ([r, g, b], alpha) = if starts_with_ignore_case(s, "rgb") {
+      from_str::rgb(s).ok_or(ParseError::InvalidRgb)?
+    } else {
+      let hex = s.trim();
+      let Some(([r, g, b], alpha)) = converters::hex_to_rgb(hex) else {
+        let looks_like_hex = hex.starts_with('#')
+          || !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit());
+        return Err(if looks_like_hex {
+          ParseError::InvalidHex
+        } else {
+          ParseError::UnknownFormat
+        });
+      };
+      ([r.into(), g.into(), b.into()], alpha)
+    };
+    Ok(Rgb::new(r, g, b).with_alpha(alpha.unwrap_or(RATIO_MAX)))
   }
 }

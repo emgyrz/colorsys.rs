@@ -1,39 +1,44 @@
-pub use alpha::ColorAlpha;
-pub use hsv_hsl_from_str::hsl_hsv_from_str;
-pub use tuple_to_string::tuple_to_string;
+pub(crate) use css_fn::split_css_fn;
+pub use hsl_from_str::hsl_from_str;
 
-pub use crate::units::iter::ColorUnitsIter;
+mod css_fn;
+mod hsl_from_str;
 
-mod alpha;
-mod hsv_hsl_from_str;
-mod tuple_to_string;
+pub(crate) mod approx;
 
-pub mod approx;
+/// `true` if `s`, with leading whitespace trimmed, starts with ASCII `prefix`,
+/// ignoring case.
+pub(crate) fn starts_with_ignore_case(s: &str, prefix: &str) -> bool {
+  let s = s.trim_start();
+  s.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(prefix))
+}
 
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum Hs {
-  #[allow(dead_code)]
-  Hsv,
-
-  Hsl,
+/// Alpha of an opaque color; default for a missing alpha in serde.
+#[cfg_attr(not(feature = "serde"), allow(dead_code))]
+pub(crate) fn opaque() -> f64 {
+  1.0
 }
 
 #[cfg(feature = "std")]
+#[inline]
 pub(crate) fn f64_abs(n: f64) -> f64 {
   n.abs()
 }
 
 #[cfg(not(feature = "std"))]
+#[inline]
 pub(crate) fn f64_abs(n: f64) -> f64 {
   if n < 0.0 { -n } else { n }
 }
 
 #[cfg(feature = "std")]
+#[inline]
 pub(crate) fn f64_round(n: f64) -> f64 {
   n.round()
 }
 
 #[cfg(not(feature = "std"))]
+#[inline]
 pub(crate) fn f64_round(n: f64) -> f64 {
   let f = if n == 0.0 { 0.0 } else { n % 1.0 };
 
@@ -63,8 +68,7 @@ mod f64_round_test {
   }
 
   #[test]
-  #[cfg(feature = "std")]
-  fn f64_round_std_test() {
+  fn f64_round_test() {
     _run()
   }
 }

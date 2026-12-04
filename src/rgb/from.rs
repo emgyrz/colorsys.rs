@@ -1,172 +1,173 @@
+use crate::consts::RGB_UNIT_MAX;
 use crate::converters::*;
-use crate::rgb::RgbRatio;
-use crate::{ColorAlpha, Hsl, Rgb, ratio_converters::ratio_to_rgba};
+use crate::{Hsl, Rgb};
 
-macro_rules! from_for_rgb {
-  ($from_type: ty, $val: ident, $conv: block) => {
-    impl From<&$from_type> for Rgb {
-      fn from($val: &$from_type) -> Rgb {
-        ($conv)
-      }
-    }
-    impl From<$from_type> for Rgb {
-      fn from($val: $from_type) -> Rgb {
-        Rgb::from(&$val)
-      }
-    }
-  };
+/// Red, green and blue; opaque.
+/// ```
+/// use colorsys::Rgb;
+/// assert_eq!(Rgb::from([255, 128, 0]).to_hex_string(), "#ff8000");
+/// ```
+impl From<[u8; 3]> for Rgb {
+  #[inline]
+  fn from([r, g, b]: [u8; 3]) -> Rgb {
+    Rgb::new(r.into(), g.into(), b.into())
+  }
 }
 
-macro_rules! from_for_rgb_all {
-  ($t: ty) => {
-    from_for_rgb!(($t, $t, $t), v, {
-      let (r, g, b) = *v;
-      Rgb::new(r as f64, g as f64, b as f64, None)
-    });
-    from_for_rgb!([$t; 3], v, {
-      let [r, g, b] = *v;
-      Rgb::new(r as f64, g as f64, b as f64, None)
-    });
-  };
+/// Red, green and blue; opaque.
+impl From<[f64; 3]> for Rgb {
+  #[inline]
+  fn from([r, g, b]: [f64; 3]) -> Rgb {
+    Rgb::new(r, g, b)
+  }
 }
 
-macro_rules! from_for_rgb_all_with_alpha {
-  ($t: ty) => {
-    from_for_rgb!(($t, $t, $t, $t), v, {
-      let (r, g, b, a) = *v;
-      Rgb::new(r as f64, g as f64, b as f64, Some(a as f64))
-    });
-    from_for_rgb!([$t; 4], v, {
-      let [r, g, b, a] = *v;
-      Rgb::new(r as f64, g as f64, b as f64, Some(a as f64))
-    });
-  };
+/// Red, green, blue and alpha, all `0..=255` as in `#rrggbbaa`: alpha `255`
+/// is opaque, `0` is transparent. Mind it with literals:
+/// `Rgb::from([255, 0, 0, 1])` is almost transparent.
+/// ```
+/// use colorsys::Rgb;
+/// let c = Rgb::from([255, 128, 0, 102]);
+/// assert_eq!(c.alpha(), 0.4);
+/// assert_eq!(c.to_hexa_string(), "#ff800066");
+/// ```
+impl From<[u8; 4]> for Rgb {
+  #[inline]
+  fn from([r, g, b, a]: [u8; 4]) -> Rgb {
+    Rgb::new(r.into(), g.into(), b.into())
+      .with_alpha(f64::from(a) / RGB_UNIT_MAX)
+  }
 }
 
-from_for_rgb_all!(f32);
-from_for_rgb_all!(f64);
-from_for_rgb_all_with_alpha!(f32);
-from_for_rgb_all_with_alpha!(f64);
-from_for_rgb_all!(i16);
-from_for_rgb_all!(i32);
-from_for_rgb_all!(i64);
-from_for_rgb_all!(u8);
-from_for_rgb_all!(u16);
-from_for_rgb_all!(u32);
-from_for_rgb_all!(u64);
+/// The last value is alpha.
+impl From<[f64; 4]> for Rgb {
+  #[inline]
+  fn from([r, g, b, a]: [f64; 4]) -> Rgb {
+    Rgb::new(r, g, b).with_alpha(a)
+  }
+}
 
+impl Rgb {
+  /// Units rounded to the nearest integer.
+  /// ```
+  /// use colorsys::Rgb;
+  /// assert_eq!(Rgb::from([12.7, 254.5, 0.4]).to_u8(), [13, 255, 0]);
+  /// ```
+  #[inline]
+  #[must_use]
+  pub const fn to_u8(&self) -> [u8; 3] {
+    [round_u8(self.r), round_u8(self.g), round_u8(self.b)]
+  }
+
+  /// Units and alpha rounded to the nearest integer, all `0..=255`: alpha
+  /// `255` is opaque, as in [`to_hexa_string`](Rgb::to_hexa_string).
+  /// ```
+  /// use colorsys::Rgb;
+  /// let c = Rgb::from([12.7, 254.5, 0.4]).with_alpha(0.4);
+  /// assert_eq!(c.to_u8_alpha(), [13, 255, 0, 102]);
+  /// ```
+  #[inline]
+  #[must_use]
+  pub const fn to_u8_alpha(&self) -> [u8; 4] {
+    let [r, g, b] = self.to_u8();
+    [r, g, b, round_u8(self.a * RGB_UNIT_MAX)]
+  }
+
+  /// Red, green and blue.
+  /// ```
+  /// use colorsys::Rgb;
+  /// let [r, g, b] = Rgb::from([255, 128, 0]).to_array();
+  /// assert_eq!((r, g, b), (255.0, 128.0, 0.0));
+  /// ```
+  #[inline]
+  #[must_use]
+  pub const fn to_array(&self) -> [f64; 3] {
+    [self.r, self.g, self.b]
+  }
+
+  /// Red, green, blue and alpha.
+  #[inline]
+  #[must_use]
+  pub const fn to_array_alpha(&self) -> [f64; 4] {
+    [self.r, self.g, self.b, self.a]
+  }
+}
+
+/// `v.round() as u8` for `v` in `0.0..=255.0`, without a libm call: adding
+/// the largest value below 0.5 (not 0.5 itself, which would make
+/// 0.49999999999999994 round up) and truncating.
+#[inline]
+const fn round_u8(v: f64) -> u8 {
+  (v + 0.49999999999999994) as u8
+}
+
+#[inline]
 fn from_hsl(hsl: &Hsl) -> Rgb {
-  let a = hsl.alpha();
-  let mut rgb = Rgb::from_units(hsl_to_rgb(hsl));
-  rgb.set_alpha(a);
-  rgb
+  hsl_to_rgb(hsl)
 }
 
+/// Alpha is kept.
+/// ```
+/// use colorsys::{Hsl, Rgb};
+/// let hsl = Hsl::new(48.0, 70.0, 50.0).with_alpha(0.5);
+/// assert_eq!(Rgb::from(&hsl).to_css_string(), "rgba(217,181,38,0.5)");
+/// ```
 impl From<&Hsl> for Rgb {
-  /// # Example
-  /// ```
-  /// use colorsys::{Rgb,Hsl,prelude::*};
-  /// let hsl = Hsl::from(&(48.0, 70.0, 50.0));
-  /// let rgb: Rgb = Rgb::from(&hsl);
-  /// assert_eq!(rgb.to_css_string(), "rgb(217,181,38)");
-  /// ```
+  #[inline]
   fn from(hsl: &Hsl) -> Self {
     from_hsl(hsl)
   }
 }
 
-impl From<&mut Hsl> for Rgb {
-  /// # Example
-  /// ```
-  /// use colorsys::{Rgb,Hsl,prelude::*};
-  /// let mut hsl = Hsl::from(&(359.0, 33.0, 77.0));
-  /// let rgb_string = Rgb::from(&mut hsl).to_css_string();
-  /// assert_eq!(rgb_string, "rgb(216,177,178)");
-  /// ```
-  fn from(hsl: &mut Hsl) -> Self {
-    from_hsl(hsl)
-  }
-}
-
 impl From<Hsl> for Rgb {
-  /// # Example
-  /// ```
-  /// use colorsys::{Rgb,Hsl,prelude::*};
-  /// let hsl = Hsl::from(&(192.0, 67.0, 28.0));
-  /// let rgb_string = Rgb::from(hsl).to_css_string();
-  /// assert_eq!(rgb_string, "rgb(24,100,119)");
-  /// ```
+  #[inline]
   fn from(hsl: Hsl) -> Self {
     from_hsl(&hsl)
   }
 }
 
-fn from_rgb_ratio(ratio: &RgbRatio) -> Rgb {
-  let ru = &ratio.units;
-  let t = ratio_to_rgba(&(ru[0], ru[1], ru[2], ru.alpha.get_f64()));
-  Rgb::new(t.0, t.1, t.2, Some(t.3))
-}
+#[cfg(test)]
+mod test {
+  use crate::Rgb;
 
-impl From<&RgbRatio> for Rgb {
-  fn from(r: &RgbRatio) -> Self {
-    from_rgb_ratio(r)
+  #[test]
+  fn to_u8_rounds_like_round() {
+    let mut values = vec![0.0, 0.49999999999999994, 254.5, 255.0];
+    for k in 0..255 {
+      let half = k as f64 + 0.5;
+      values.extend([half, half.next_down(), half.next_up()]);
+    }
+    for v in values {
+      let expected = v.round() as u8;
+      assert_eq!(Rgb::from([v, 0.0, 0.0]).to_u8()[0], expected, "{v}");
+    }
+  }
+
+  #[test]
+  fn array_conversions() {
+    let rgb = Rgb::from([12.7, 254.5, 0.4]);
+    assert_eq!(rgb.to_u8(), [13, 255, 0]);
+    assert_eq!(rgb.to_array(), [12.7, 254.5, 0.4]);
+    assert_eq!(rgb.to_array_alpha(), [12.7, 254.5, 0.4, 1.0]);
+    assert_eq!(
+      Rgb::from([1.0, 2.0, 3.0, 0.5]).to_array_alpha(),
+      [1.0, 2.0, 3.0, 0.5]
+    );
+    assert_eq!(Rgb::from([1u8, 2, 3]), Rgb::from([1.0, 2.0, 3.0]));
+    assert_eq!(Rgb::from([1u8, 2, 3, 255]), Rgb::from([1.0, 2.0, 3.0]));
+    assert_eq!(Rgb::from([1u8, 2, 3, 0]).alpha(), 0.0);
+  }
+
+  /// Every alpha byte survives `[u8; 4]` -> `Rgb` -> `[u8; 4]` and gives the
+  /// same alpha digits as hex.
+  #[test]
+  fn u8_alpha_round_trip() {
+    for a in 0..=255u8 {
+      let rgb = Rgb::from([10, 20, 30, a]);
+      assert_eq!(rgb.to_u8_alpha(), [10, 20, 30, a]);
+      assert_eq!(&rgb.to_hexa_string()[7..], format!("{a:02x}"));
+      let parsed: Rgb = format!("#0a141e{a:02x}").parse().unwrap();
+      assert_eq!(parsed, rgb);
+    }
   }
 }
-
-impl From<&mut RgbRatio> for Rgb {
-  fn from(r: &mut RgbRatio) -> Self {
-    from_rgb_ratio(r)
-  }
-}
-
-impl From<RgbRatio> for Rgb {
-  fn from(r: RgbRatio) -> Self {
-    from_rgb_ratio(&r)
-  }
-}
-
-//
-//
-//
-// INTO
-//
-
-into_for_some!(RgbRatio, Rgb, self, { self.as_ratio() });
-
-macro_rules! into_for_rgb_all {
-  ($t: ty) => {
-    into_for_some!(($t, $t, $t), Rgb, self, {
-      let u = &self.units;
-      (u[0] as $t, u[1] as $t, u[2] as $t)
-    });
-    into_for_some!([$t; 3], Rgb, self, {
-      let u = &self.units;
-      [u[0] as $t, u[1] as $t, u[2] as $t]
-    });
-  };
-}
-
-macro_rules! into_for_rgb_all_with_alpha {
-  ($t: ty) => {
-    into_for_some!(($t, $t, $t, $t), Rgb, self, {
-      let u = &self.units;
-      (u[0] as $t, u[1] as $t, u[2] as $t, self.units.alpha.get_f64() as $t)
-    });
-    into_for_some!([$t; 4], Rgb, self, {
-      let u = &self.units;
-      [u[0] as $t, u[1] as $t, u[2] as $t, self.units.alpha.get_f64() as $t]
-    });
-  };
-}
-
-into_for_rgb_all!(f32);
-into_for_rgb_all!(f64);
-into_for_rgb_all_with_alpha!(f32);
-into_for_rgb_all_with_alpha!(f64);
-into_for_rgb_all!(i16);
-into_for_rgb_all!(i32);
-into_for_rgb_all!(i64);
-into_for_rgb_all!(u8);
-into_for_rgb_all!(u16);
-into_for_rgb_all!(u32);
-into_for_rgb_all!(u64);

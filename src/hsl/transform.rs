@@ -1,95 +1,100 @@
 use crate::consts::{ALL_MIN, HUE_MAX, PERCENT_MAX};
-use crate::{ColorTransform, SaturationInSpace};
 
 use super::Hsl;
 
-/// Converts HSL saturation/lightness (ratios) to HSV saturation/value.
-fn sl_to_sv(s: f64, l: f64) -> (f64, f64) {
-  let v = l + s * l.min(1.0 - l);
-  let sv = if v == 0.0 { 0.0 } else { 2.0 * (1.0 - l / v) };
-  (sv, v)
-}
-
-/// Converts HSV saturation/value (ratios) to HSL saturation/lightness.
-fn sv_to_sl(sv: f64, v: f64) -> (f64, f64) {
-  let l = v * (1.0 - sv / 2.0);
-  let m = l.min(1.0 - l);
-  let s = if m == 0.0 { 0.0 } else { (v - l) / m };
-  (s, l)
-}
-
+/// Color transformations. They return a new color, so they can be chained:
+/// `hsl.lighten(10.0).rotate_hue(30.0)`; to change a color in place write
+/// `hsl = hsl.lighten(10.0)`. Alpha is kept.
 impl Hsl {
-  fn saturate_hsv(&mut self, amt: f64) {
-    let (sv, v) =
-      sl_to_sv(self.units[1] / PERCENT_MAX, self.units[2] / PERCENT_MAX);
-    let sv = ((sv * PERCENT_MAX + amt) / PERCENT_MAX).clamp(0.0, 1.0);
-    let (s, l) = sv_to_sl(sv, v);
-    self.units.list[1].set(s * PERCENT_MAX);
-    self.units.list[2].set(l * PERCENT_MAX);
-  }
-}
-
-impl ColorTransform for Hsl {
-  fn lighten(&mut self, amt: f64) {
-    self.units.list[2].increase(amt);
-  }
-
-  fn saturate(&mut self, sat: SaturationInSpace) {
-    match sat {
-      SaturationInSpace::Hsl(s) => self.units.list[1].increase(s),
-      SaturationInSpace::Hsv(s) => self.saturate_hsv(s),
-    }
+  /// Adds `amt` to lightness, in percentage points: `10.0` turns lightness
+  /// `50` into `60`. Negative values darken; the result is clamped to
+  /// `0..=100`.
+  /// ```
+  /// use colorsys::Hsl;
+  /// let c = Hsl::new(120.0, 50.0, 50.0);
+  /// assert_eq!(c.lighten(10.0).lightness(), 60.0);
+  /// assert_eq!(c.lighten(-80.0).lightness(), 0.0);
+  /// ```
+  #[must_use]
+  pub const fn lighten(self, amt: f64) -> Hsl {
+    let mut c = self;
+    c.set_lightness(c.l + amt);
+    c
   }
 
-  fn adjust_hue(&mut self, hue: f64) {
-    self.units.list[0].increase(hue);
+  /// Adds `amt` to saturation, in percentage points. Negative values
+  /// desaturate; the result is clamped to `0..=100`.
+  /// ```
+  /// use colorsys::Hsl;
+  /// let c = Hsl::new(120.0, 50.0, 50.0);
+  /// assert_eq!(c.saturate(20.0).saturation(), 70.0);
+  /// assert_eq!(c.saturate(80.0).saturation(), 100.0);
+  /// ```
+  #[must_use]
+  pub const fn saturate(self, amt: f64) -> Hsl {
+    let mut c = self;
+    c.set_saturation(c.s + amt);
+    c
   }
 
-  fn grayscale_simple(&mut self) {
-    self.units.list[0].value = ALL_MIN;
-    self.units.list[1].value = ALL_MIN;
+  /// Rotates hue by `deg` degrees; the result wraps around `0..360`.
+  /// ```
+  /// use colorsys::Hsl;
+  /// let c = Hsl::new(300.0, 50.0, 50.0);
+  /// assert_eq!(c.rotate_hue(90.0).hue(), 30.0);
+  /// assert_eq!(c.rotate_hue(-330.0).hue(), 330.0);
+  /// ```
+  #[must_use]
+  pub const fn rotate_hue(self, deg: f64) -> Hsl {
+    let mut c = self;
+    c.set_hue(c.h + deg);
+    c
   }
 
-  /// Same result as `Rgb::invert`: hue is rotated by 180°,
-  /// lightness is mirrored (`100 - l`), saturation is unchanged.
-  fn invert(&mut self) {
-    self.units.list[0].increase(HUE_MAX * 0.5);
-    self.units.list[2].set(PERCENT_MAX - self.units[2]);
+  /// Shade of gray with the same lightness: hue and saturation become `0`,
+  /// as in CSS preprocessors. The same as
+  /// [`Rgb::grayscale`](crate::Rgb::grayscale).
+  /// ```
+  /// use colorsys::Hsl;
+  /// let gray = Hsl::new(120.0, 50.0, 40.0).grayscale();
+  /// assert_eq!(gray.to_array(), [0.0, 0.0, 40.0]);
+  /// ```
+  #[must_use]
+  pub const fn grayscale(self) -> Hsl {
+    let mut c = self;
+    c.h = ALL_MIN;
+    c.s = ALL_MIN;
+    c
+  }
+
+  /// Same result as [`Rgb::invert`](crate::Rgb::invert): hue is rotated by
+  /// 180°, lightness is mirrored (`100 - l`), saturation is unchanged.
+  /// ```
+  /// use colorsys::Hsl;
+  /// let c = Hsl::new(30.0, 100.0, 20.0).invert();
+  /// assert_eq!(c.to_array(), [210.0, 100.0, 80.0]);
+  /// ```
+  #[must_use]
+  pub const fn invert(self) -> Hsl {
+    let mut c = self.rotate_hue(HUE_MAX * 0.5);
+    c.set_lightness(PERCENT_MAX - c.l);
+    c
   }
 }
 
 #[cfg(test)]
 mod test {
-  use crate::{ApproxEq, ColorTransform, Hsl, Rgb, SaturationInSpace};
+  use crate::{Hsl, Rgb};
 
   #[test]
   fn invert_matches_rgb() {
-    let colors = [(0.0, 100.0, 20.0), (210.0, 40.0, 70.0), (95.0, 0.0, 33.0)];
+    let colors = [[0.0, 100.0, 20.0], [210.0, 40.0, 70.0], [95.0, 0.0, 33.0]];
     for t in colors {
       let mut hsl = Hsl::from(t);
       let mut rgb = Rgb::from(&hsl);
-      hsl.invert();
-      rgb.invert();
-      assert!(Rgb::from(&hsl).approx_eq_clarify(&rgb, 1e-9), "{:?}", t);
+      hsl = hsl.invert();
+      rgb = rgb.invert();
+      assert!(Rgb::from(&hsl).approx_eq_eps(&rgb, 1e-9), "{:?}", t);
     }
-  }
-
-  #[test]
-  fn saturate_hsv() {
-    // hsl(120,50%,50%) == hsv(120,66.67%,75%)
-    let mut hsl = Hsl::from((120.0, 50.0, 50.0));
-    hsl.saturate(SaturationInSpace::Hsv(100.0 / 3.0));
-    // hsv(120,100%,75%) == hsl(120,100%,37.5%)
-    assert!(hsl.approx_eq_clarify(&Hsl::from((120.0, 100.0, 37.5)), 1e-9));
-
-    let mut hsl = Hsl::from((120.0, 50.0, 50.0));
-    hsl.saturate(SaturationInSpace::Hsv(-100.0));
-    // hsv(120,0%,75%) == hsl(120,0%,75%)
-    assert!(hsl.approx_eq_clarify(&Hsl::from((120.0, 0.0, 75.0)), 1e-9));
-
-    // black stays black, value is preserved
-    let mut black = Hsl::from((0.0, 0.0, 0.0));
-    black.saturate(SaturationInSpace::Hsv(50.0));
-    assert!(black.approx_eq(&Hsl::from((0.0, 0.0, 0.0))));
   }
 }
