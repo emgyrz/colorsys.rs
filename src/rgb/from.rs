@@ -1,6 +1,17 @@
 use crate::consts::RGB_UNIT_MAX;
-use crate::converters::*;
+use crate::converters::hsl_to_rgb;
 use crate::{Hsl, Rgb};
+
+array_def!(
+  Rgb,
+  3,
+  [r, g, b],
+  a,
+  "Red, green and blue",
+  r#"use colorsys::Rgb;
+let [r, g, b] = Rgb::from([255, 128, 0]).to_array();
+assert_eq!((r, g, b), (255.0, 128.0, 0.0));"#
+);
 
 /// Red, green and blue; opaque.
 /// ```
@@ -11,14 +22,6 @@ impl From<[u8; 3]> for Rgb {
   #[inline]
   fn from([r, g, b]: [u8; 3]) -> Rgb {
     Rgb::new(r.into(), g.into(), b.into())
-  }
-}
-
-/// Red, green and blue; opaque.
-impl From<[f64; 3]> for Rgb {
-  #[inline]
-  fn from([r, g, b]: [f64; 3]) -> Rgb {
-    Rgb::new(r, g, b)
   }
 }
 
@@ -36,14 +39,6 @@ impl From<[u8; 4]> for Rgb {
   fn from([r, g, b, a]: [u8; 4]) -> Rgb {
     Rgb::new(r.into(), g.into(), b.into())
       .with_alpha(f64::from(a) / RGB_UNIT_MAX)
-  }
-}
-
-/// The last value is alpha.
-impl From<[f64; 4]> for Rgb {
-  #[inline]
-  fn from([r, g, b, a]: [f64; 4]) -> Rgb {
-    Rgb::new(r, g, b).with_alpha(a)
   }
 }
 
@@ -72,25 +67,6 @@ impl Rgb {
     let [r, g, b] = self.to_u8();
     [r, g, b, round_u8(self.a * RGB_UNIT_MAX)]
   }
-
-  /// Red, green and blue.
-  /// ```
-  /// use colorsys::Rgb;
-  /// let [r, g, b] = Rgb::from([255, 128, 0]).to_array();
-  /// assert_eq!((r, g, b), (255.0, 128.0, 0.0));
-  /// ```
-  #[inline]
-  #[must_use]
-  pub const fn to_array(&self) -> [f64; 3] {
-    [self.r, self.g, self.b]
-  }
-
-  /// Red, green, blue and alpha.
-  #[inline]
-  #[must_use]
-  pub const fn to_array_alpha(&self) -> [f64; 4] {
-    [self.r, self.g, self.b, self.a]
-  }
 }
 
 /// `v.round() as u8` for `v` in `0.0..=255.0`, without a libm call: adding
@@ -99,11 +75,6 @@ impl Rgb {
 #[inline]
 const fn round_u8(v: f64) -> u8 {
   (v + 0.49999999999999994) as u8
-}
-
-#[inline]
-fn from_hsl(hsl: &Hsl) -> Rgb {
-  hsl_to_rgb(hsl)
 }
 
 /// Alpha is kept.
@@ -115,16 +86,11 @@ fn from_hsl(hsl: &Hsl) -> Rgb {
 impl From<&Hsl> for Rgb {
   #[inline]
   fn from(hsl: &Hsl) -> Self {
-    from_hsl(hsl)
+    hsl_to_rgb(hsl)
   }
 }
 
-impl From<Hsl> for Rgb {
-  #[inline]
-  fn from(hsl: Hsl) -> Self {
-    from_hsl(&hsl)
-  }
-}
+from_owned!(Hsl => Rgb);
 
 #[cfg(test)]
 mod test {

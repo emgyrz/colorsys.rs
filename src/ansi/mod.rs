@@ -65,9 +65,12 @@ fn gray_index(sum: u16) -> u8 {
   ((sum.saturating_sub(24) + 15) / 30).min(23) as u8
 }
 
-/// Squared distance between two colors.
+/// Squared distance between two colors in RGB, in whole numbers: enough to
+/// pick the nearest code, and needs no float math. Not
+/// [`Rgb::distance`](crate::Rgb::distance), which is how different the
+/// colors look.
 #[inline]
-fn distance(a: [u8; 3], b: [u8; 3]) -> u32 {
+fn rgb_distance_sq(a: [u8; 3], b: [u8; 3]) -> u32 {
   a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(y)).pow(2)).sum()
 }
 
@@ -93,18 +96,11 @@ impl From<&Rgb> for Ansi256 {
     let gray_ind = gray_index(rgb.iter().map(|&v| u16::from(v)).sum());
     let gray = 8 + 10 * gray_ind;
 
-    if distance(rgb, cube) <= distance(rgb, [gray; 3]) {
+    if rgb_distance_sq(rgb, cube) <= rgb_distance_sq(rgb, [gray; 3]) {
       Ansi256(16 + r * 36 + g * 6 + b)
     } else {
       Ansi256(232 + gray_ind)
     }
-  }
-}
-
-impl From<Rgb> for Ansi256 {
-  #[inline]
-  fn from(rgb: Rgb) -> Self {
-    Ansi256::from(&rgb)
   }
 }
 
@@ -147,13 +143,6 @@ impl From<&Hsl> for Ansi256 {
   }
 }
 
-impl From<Hsl> for Ansi256 {
-  #[inline]
-  fn from(hsl: Hsl) -> Self {
-    Ansi256::from(&hsl)
-  }
-}
-
 /// Through `Rgb`: the same as `Ansi256::from(Rgb::from(cmyk))`.
 impl From<&Cmyk> for Ansi256 {
   #[inline]
@@ -162,12 +151,7 @@ impl From<&Cmyk> for Ansi256 {
   }
 }
 
-impl From<Cmyk> for Ansi256 {
-  #[inline]
-  fn from(cmyk: Cmyk) -> Self {
-    Ansi256::from(&cmyk)
-  }
-}
+from_owned!(Rgb => Ansi256, Hsl => Ansi256, Cmyk => Ansi256);
 
 /// Through `Rgb`: the same as `Hsl::from(Rgb::from(ansi256))`. Opaque.
 impl From<Ansi256> for Hsl {
@@ -187,7 +171,7 @@ impl From<Ansi256> for Cmyk {
 
 #[cfg(test)]
 mod test {
-  use super::distance;
+  use super::rgb_distance_sq;
   use crate::Rgb;
   use crate::ansi::Ansi256;
   #[cfg(not(feature = "std"))]
@@ -222,8 +206,9 @@ mod test {
       );
     for rgb in colors {
       let got = Rgb::from(Ansi256::from(Rgb::from(rgb))).to_u8();
-      let best = palette.iter().map(|&p| distance(rgb, p)).min().unwrap();
-      assert_eq!(distance(rgb, got), best, "{:?} -> {:?}", rgb, got);
+      let best =
+        palette.iter().map(|&p| rgb_distance_sq(rgb, p)).min().unwrap();
+      assert_eq!(rgb_distance_sq(rgb, got), best, "{:?} -> {:?}", rgb, got);
     }
   }
 

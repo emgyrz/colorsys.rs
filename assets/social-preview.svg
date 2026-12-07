@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<rect width="1280" height="640" fill="#0d1117"/>
+<text x="80" y="190" font-family="FiraCode Nerd Font" font-weight="bold" font-size="128" fill="#f0f6fc">colorsys</text>
+<text x="80" y="268" font-family="Cantarell" font-size="40" fill="#c9d1d9">Color conversion and manipulation for Rust</text>
+<text x="80" y="330" font-family="Cantarell" font-size="32" fill="#8b949e">RGB · HSL · Oklab · Oklch · CMYK · ANSI 256 · CSS strings</text>
+<clipPath id="r"><rect x="80" y="400" width="1120" height="64" rx="14"/></clipPath>
+<g clip-path="url(#r)" shape-rendering="crispEdges">
+<rect x="80.00" y="400" width="16.16" height="64" fill="#ff8000"/>
+<rect x="95.56" y="400" width="16.16" height="64" fill="#fb8400"/>
+<rect x="111.11" y="400" width="16.16" height="64" fill="#f78800"/>
+<rect x="126.67" y="400" width="16.16" height="64" fill="#f08d00"/>
+<rect x="142.22" y="400" width="16.16" height="64" fill="#e99300"/>
+<rect x="157.78" y="400" width="16.16" height="64" fill="#e29700"/>
+<rect x="173.33" y="400" width="16.16" height="64" fill="#db9c00"/>
+<rect x="188.89" y="400" width="16.16" height="64" fill="#d4a000"/>
+<rect x="204.44" y="400" width="16.16" height="64" fill="#cda300"/>
+<rect x="220.00" y="400" width="16.16" height="64" fill="#c5a700"/>
+<rect x="235.56" y="400" width="16.16" height="64" fill="#bdab00"/>
+<rect x="251.11" y="400" width="16.16" height="64" fill="#b4af00"/>
+<rect x="266.67" y="400" width="16.16" height="64" fill="#aab200"/>
+<rect x="282.22" y="400" width="16.16" height="64" fill="#9fb600"/>
+<rect x="297.78" y="400" width="16.16" height="64" fill="#93ba00"/>
+<rect x="313.33" y="400" width="16.16" height="64" fill="#86bd17"/>
+<rect x="328.89" y="400" width="16.16" height="64" fill="#77c030"/>
+<rect x="344.44" y="400" width="16.16" height="64" fill="#67c242"/>
+<rect x="360.00" y="400" width="16.16" height="64" fill="#54c551"/>
+<rect x="375.56" y="400" width="16.16" height="64" fill="#3cc75f"/>
+<rect x="391.11" y="400" width="16.16" height="64" fill="#10c86d"/>
+<rect x="406.67" y="400" width="16.16" height="64" fill="#00ca79"/>
+<rect x="422.22" y="400" width="16.16" height="64" fill="#00ca86"/>
+<rect x="437.78" y="400" width="16.16" height="64" fill="#00c993"/>
+<rect x="453.33" y="400" width="16.16" height="64" fill="#00c89e"/>
+<rect x="468.89" y="400" width="16.16" height="64" fill="#00c7a8"/>
+<rect x="484.44" y="400" width="16.16" height="64" fill="#00c6b1"/>
+<rect x="500.00" y="400" width="16.16" height="64" fill="#00c5b9"/>
+<rect x="515.56" y="400" width="16.16" height="64" fill="#00c4c1"/>
+<rect x="531.11" y="400" width="16.16" height="64" fill="#00c3c9"/>
+<rect x="546.67" y="400" width="16.16" height="64" fill="#00c1d0"/>
+<rect x="562.22" y="400" width="16.16" height="64" fill="#00c0d8"/>
+<rect x="577.78" y="400" width="16.16" height="64" fill="#00bfdf"/>
+<rect x="593.33" y="400" width="16.16" height="64" fill="#00bde7"/>
+<rect x="608.89" y="400" width="16.16" height="64" fill="#00bcf0"/>
+<rect x="624.44" y="400" width="16.16" height="64" fill="#00baf9"/>
+<rect x="640.00" y="400" width="16.16" height="64" fill="#00b8ff"/>
+<rect x="655.56" y="400" width="16.16" height="64" fill="#00b5ff"/>
+<rect x="671.11" y="400" width="16.16" height="64" fill="#09b1ff"/>
+<rect x="686.67" y="400" width="16.16" height="64" fill="#3daeff"/>
+<rect x="702.22" y="400" width="16.16" height="64" fill="#53abff"/>
+<rect x="717.78" y="400" width="16.16" height="64" fill="#64a8ff"/>
+<rect x="733.33" y="400" width="16.16" height="64" fill="#71a5ff"/>
+<rect x="748.89" y="400" width="16.16" height="64" fill="#7da2ff"/>
+<rect x="764.44" y="400" width="16.16" height="64" fill="#889fff"/>
+<rect x="780.00" y="400" width="16.16" height="64" fill="#929bff"/>
+<rect x="795.56" y="400" width="16.16" height="64" fill="#9b97ff"/>
+<rect x="811.11" y="400" width="16.16" height="64" fill="#a593ff"/>
+<rect x="826.67" y="400" width="16.16" height="64" fill="#ae8fff"/>
+<rect x="842.22" y="400" width="16.16" height="64" fill="#b88aff"/>
+<rect x="857.78" y="400" width="16.16" height="64" fill="#c186ff"/>
+<rect x="873.33" y="400" width="16.16" height="64" fill="#c983ff"/>
+<rect x="888.89" y="400" width="16.16" height="64" fill="#d080fa"/>
+<rect x="904.44" y="400" width="16.16" height="64" fill="#d87df3"/>
+<rect x="920.00" y="400" width="16.16" height="64" fill="#de7beb"/>
+<rect x="935.56" y="400" width="16.16" height="64" fill="#e578e2"/>
+<rect x="951.11" y="400" width="16.16" height="64" fill="#ea76da"/>
+<rect x="966.67" y="400" width="16.16" height="64" fill="#f074d0"/>
+<rect x="982.22" y="400" width="16.16" height="64" fill="#f572c7"/>
+<rect x="997.78" y="400" width="16.16" height="64" fill="#f970bd"/>
+<rect x="1013.33" y="400" width="16.16" height="64" fill="#fd6fb2"/>
+<rect x="1028.89" y="400" width="16.16" height="64" fill="#ff6ea8"/>
+<rect x="1044.44" y="400" width="16.16" height="64" fill="#ff6d9d"/>
+<rect x="1060.00" y="400" width="16.16" height="64" fill="#ff6d92"/>
+<rect x="1075.56" y="400" width="16.16" height="64" fill="#ff6e87"/>
+<rect x="1091.11" y="400" width="16.16" height="64" fill="#ff6e7b"/>
+<rect x="1106.67" y="400" width="16.16" height="64" fill="#ff706f"/>
+<rect x="1122.22" y="400" width="16.16" height="64" fill="#ff7163"/>
+<rect x="1137.78" y="400" width="16.16" height="64" fill="#ff7356"/>
+<rect x="1153.33" y="400" width="16.16" height="64" fill="#ff7648"/>
+<rect x="1168.89" y="400" width="16.16" height="64" fill="#ff7939"/>
+<rect x="1184.44" y="400" width="16.16" height="64" fill="#ff7c25"/>
+</g>
+<text x="80" y="548" font-family="FiraCode Nerd Font" font-size="28" fill="#8b949e">no_std · no required dependencies · crates.io/crates/colorsys</text>
+</svg>

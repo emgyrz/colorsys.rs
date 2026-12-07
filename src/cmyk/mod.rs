@@ -5,7 +5,7 @@ use crate::Rgb;
 use crate::common::approx::{DEFAULT_APPROX_EQ_PRECISION, approx_arrays};
 use crate::common::f64_round;
 use crate::consts::{PERCENT_MAX, RATIO_MAX};
-use crate::normalize::{normalize_percent, normalize_ratio, round_ratio};
+use crate::normalize::{normalize_percent, round};
 
 mod from;
 
@@ -42,15 +42,15 @@ pub struct Cmyk {
 ratio_def!(
   Cmyk,
   4,
-  5,
-  [PERCENT_MAX, PERCENT_MAX, PERCENT_MAX, PERCENT_MAX],
+  [PERCENT_MAX; 4],
   r#"use colorsys::Cmyk;
 
 let cmyk = Cmyk::from_ratio([0.1, 0.2, 0.3, 0.4]);
 assert_eq!(cmyk.to_array(), [10.0, 20.0, 30.0, 40.0]);
 assert_eq!(cmyk.to_ratio(), [0.1, 0.2, 0.3, 0.4]);"#
 );
-serde_def!(Cmyk, CmykSerde, 4, [c, m, y, k]);
+serde_def!(Cmyk, CmykSerde, [c, m, y, k], a);
+alpha_def!(Cmyk, a);
 
 impl Cmyk {
   /// Opaque color; out-of-range units are clamped. Add alpha with
@@ -157,60 +157,12 @@ impl Cmyk {
     self
   }
 
-  /// Alpha channel, from `0.0` (transparent) to `1.0` (opaque).
-  #[inline]
-  #[must_use]
-  pub const fn alpha(&self) -> f64 {
-    self.a
-  }
-
-  /// Sets alpha. Values out of `0.0..=1.0` are clamped, `NaN` becomes `0.0`.
-  /// ```
-  /// use colorsys::Cmyk;
-  /// let mut c = Cmyk::default();
-  /// c.set_alpha(0.45);
-  /// assert_eq!(c.alpha(), 0.45);
-  /// c.set_alpha(123.0);
-  /// assert_eq!(c.alpha(), 1.0);
-  /// ```
-  #[inline]
-  pub const fn set_alpha(&mut self, a: f64) {
-    self.a = normalize_ratio(a);
-  }
-
-  /// The same color with alpha `a`, clamped like in
-  /// [`set_alpha`](Cmyk::set_alpha).
-  #[must_use]
-  #[inline]
-  pub const fn with_alpha(mut self, a: f64) -> Cmyk {
-    self.set_alpha(a);
-    self
-  }
-
-  /// Adds `amt` to alpha (negative makes the color more transparent).
-  /// The result is clamped like in [`set_alpha`](Cmyk::set_alpha).
-  /// ```
-  /// use colorsys::Cmyk;
-  /// let c = Cmyk::default().opacify(-0.3);
-  /// assert!((c.alpha() - 0.7).abs() < 1e-12);
-  /// ```
-  #[must_use]
-  #[inline]
-  pub const fn opacify(self, amt: f64) -> Cmyk {
-    let a = self.a + amt;
-    self.with_alpha(a)
-  }
-
   /// `true` if every unit and alpha differ by at most `1e-9`.
   /// To compare different color models, convert first:
   /// `cmyk.approx_eq(&Cmyk::from(rgb))`.
   #[must_use]
   pub fn approx_eq(&self, other: &Cmyk) -> bool {
-    approx_arrays(
-      self.to_array_alpha(),
-      other.to_array_alpha(),
-      DEFAULT_APPROX_EQ_PRECISION,
-    )
+    self.approx_eq_eps(other, DEFAULT_APPROX_EQ_PRECISION)
   }
 
   /// `true` if every unit and alpha differ by at most `precision`.
@@ -241,7 +193,7 @@ impl Cmyk {
   #[must_use]
   pub fn to_css_string(&self) -> String {
     let [c, m, y, k] = self.to_array().map(f64_round);
-    match round_ratio(self.a) {
+    match round(self.a, 2) {
       RATIO_MAX => format!("device-cmyk({c}% {m}% {y}% {k}%)"),
       a => format!("device-cmyk({c}% {m}% {y}% {k}% / {a})"),
     }

@@ -3,23 +3,33 @@ use alloc::string::String;
 
 pub use grayscale::GrayScaleMethod;
 
+use crate::Hsl;
 use crate::common::approx::{DEFAULT_APPROX_EQ_PRECISION, approx_arrays};
 use crate::common::{f64_round, starts_with_ignore_case};
 use crate::consts::{RATIO_MAX, RGB_UNIT_MAX};
 use crate::converters;
 use crate::err::ParseError;
-use crate::normalize::{normalize_ratio, normalize_rgb_unit, round_ratio};
+use crate::normalize::{normalize_rgb_unit, round};
 
 #[cfg(test)]
 mod tests;
 
+#[cfg(any(feature = "std", feature = "libm"))]
+mod contrast;
+#[cfg(any(feature = "std", feature = "libm"))]
+mod distance;
 mod from;
 mod from_str;
 mod grayscale;
+#[cfg(any(feature = "std", feature = "libm"))]
+mod linear;
 mod transform;
 
 /// The RGB color model: red, green and blue from `0.0` to `255.0` and alpha
 /// from `0.0` (transparent) to `1.0` (opaque, the default).
+///
+/// The color space is sRGB, the one of hex and CSS colors and of most screens
+/// and images. Conversions to other color models rely on it.
 ///
 /// Values out of range are clamped wherever they come from (`new`, `From`,
 /// setters, parsing, transformations); `NaN` becomes `0.0`.
@@ -48,12 +58,12 @@ pub struct Rgb {
   pub(crate) a: f64,
 }
 
-serde_def!(Rgb, RgbSerde, 3, [r, g, b]);
+serde_def!(Rgb, RgbSerde, [r, g, b], a);
+alpha_def!(Rgb, a);
 ratio_def!(
   Rgb,
   3,
-  4,
-  [RGB_UNIT_MAX, RGB_UNIT_MAX, RGB_UNIT_MAX],
+  [RGB_UNIT_MAX; 3],
   r#"use colorsys::Rgb;
 
 let rgb = Rgb::from_ratio([1.0, 0.5, 0.0]);
@@ -101,12 +111,45 @@ impl Rgb {
   /// assert!("rgb(255,128,0)".parse::<Rgb>().is_ok());
   /// ```
   pub fn from_hex(s: &str) -> Result<Rgb, ParseError> {
-    let ([r, g, b], alpha) =
-      converters::hex_to_rgb(s.trim()).ok_or(ParseError::InvalidHex)?;
-    Ok(
-      Rgb::new(r.into(), g.into(), b.into())
-        .with_alpha(alpha.unwrap_or(RATIO_MAX)),
-    )
+    converters::hex_to_rgba(s.trim())
+      .map(Rgb::from)
+      .ok_or(ParseError::InvalidHex)
+  }
+
+  /// Like [`from_hex`](Rgb::from_hex), for constants: `const`, and panics
+  /// instead of returning an error. In a `const` the panic is a compile
+  /// error, so a typo in a hardcoded color is caught before the program
+  /// runs. Surrounding ASCII whitespace is ignored.
+  /// ```
+  /// use colorsys::Rgb;
+  ///
+  /// const BG: Rgb = Rgb::from_hex_const("#1e1e2e");
+  /// const OVERLAY: Rgb = Rgb::from_hex_const("#1e1e2e80");
+  /// assert_eq!(BG.to_u8(), [30, 30, 46]);
+  /// assert_eq!(Rgb::from_hex("#1e1e2e80"), Ok(OVERLAY));
+  /// ```
+  /// ```compile_fail
+  /// use colorsys::Rgb;
+  ///
+  /// const BG: Rgb = Rgb::from_hex_const("#1e1e2g"); // `g`: compile error
+  /// assert_eq!(BG.alpha(), 1.0);
+  /// ```
+  ///
+  /// # Panics
+  ///
+  /// If `s` is not `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, as for
+  /// [`ParseError::InvalidHex`]. For strings that are not hardcoded, such as
+  /// those of a config, use [`from_hex`](Rgb::from_hex).
+  #[must_use]
+  #[track_caller]
+  pub const fn from_hex_const(s: &str) -> Rgb {
+    match converters::hex_to_rgba(s.trim_ascii()) {
+      Some([r, g, b, a]) => Rgb::new(r as f64, g as f64, b as f64)
+        .with_alpha(a as f64 / RGB_UNIT_MAX),
+      None => {
+        panic!("not a hex color: expected #rgb, #rgba, #rrggbb or #rrggbbaa")
+      }
+    }
   }
 
   /// `#rrggbb`, always 6 digits, units rounded to integers. **Alpha is
@@ -120,7 +163,8 @@ impl Rgb {
   /// ```
   #[must_use]
   pub fn to_hex_string(&self) -> String {
-    converters::rgb_to_hex(self)
+    let [r, g, b] = self.to_u8();
+    format!("#{r:02x}{g:02x}{b:02x}")
   }
 
   /// `#rrggbbaa`, always 8 digits, even for an opaque color (`ff` alpha).
@@ -130,7 +174,8 @@ impl Rgb {
   /// ```
   #[must_use]
   pub fn to_hexa_string(&self) -> String {
-    converters::rgb_to_hexa(self)
+    let [r, g, b, a] = self.to_u8_alpha();
+    format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
   }
 
   /// Red, `0.0..=255.0`.
@@ -198,60 +243,12 @@ impl Rgb {
     self
   }
 
-  /// Alpha channel, from `0.0` (transparent) to `1.0` (opaque).
-  #[inline]
-  #[must_use]
-  pub const fn alpha(&self) -> f64 {
-    self.a
-  }
-
-  /// Sets alpha. Values out of `0.0..=1.0` are clamped, `NaN` becomes `0.0`.
-  /// ```
-  /// use colorsys::Rgb;
-  /// let mut c = Rgb::default();
-  /// c.set_alpha(0.45);
-  /// assert_eq!(c.alpha(), 0.45);
-  /// c.set_alpha(123.0);
-  /// assert_eq!(c.alpha(), 1.0);
-  /// ```
-  #[inline]
-  pub const fn set_alpha(&mut self, a: f64) {
-    self.a = normalize_ratio(a);
-  }
-
-  /// The same color with alpha `a`, clamped like in
-  /// [`set_alpha`](Rgb::set_alpha).
-  #[must_use]
-  #[inline]
-  pub const fn with_alpha(mut self, a: f64) -> Rgb {
-    self.set_alpha(a);
-    self
-  }
-
-  /// Adds `amt` to alpha (negative makes the color more transparent).
-  /// The result is clamped like in [`set_alpha`](Rgb::set_alpha).
-  /// ```
-  /// use colorsys::Rgb;
-  /// let c = Rgb::default().opacify(-0.3);
-  /// assert!((c.alpha() - 0.7).abs() < 1e-12);
-  /// ```
-  #[must_use]
-  #[inline]
-  pub const fn opacify(self, amt: f64) -> Rgb {
-    let a = self.a + amt;
-    self.with_alpha(a)
-  }
-
   /// `true` if every unit and alpha differ by at most `1e-9`.
   /// To compare different color models, convert first:
   /// `rgb.approx_eq(&Rgb::from(hsl))`.
   #[must_use]
   pub fn approx_eq(&self, other: &Rgb) -> bool {
-    approx_arrays(
-      self.to_array_alpha(),
-      other.to_array_alpha(),
-      DEFAULT_APPROX_EQ_PRECISION,
-    )
+    self.approx_eq_eps(other, DEFAULT_APPROX_EQ_PRECISION)
   }
 
   /// `true` if every unit and alpha differ by at most `precision`.
@@ -278,7 +275,7 @@ impl Rgb {
   #[must_use]
   pub fn to_css_string(&self) -> String {
     let [r, g, b] = self.to_array().map(f64_round);
-    match round_ratio(self.a) {
+    match round(self.a, 2) {
       RATIO_MAX => format!("rgb({r},{g},{b})"),
       a => format!("rgba({r},{g},{b},{a})"),
     }
@@ -320,9 +317,26 @@ impl core::fmt::Display for Rgb {
 // FromStr
 //
 /// Parses hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`; `#` is optional)
-/// and CSS `rgb(r,g,b)` / `rgba(r,g,b,a)`. Case and surrounding whitespace
-/// are ignored. Numbers out of range are clamped, not rejected; non-finite
-/// ones (`inf`, `nan`, `1e999`) are an error.
+/// and CSS `rgb()` / `rgba()` as in CSS Color 4:
+/// - comma-separated `rgb(r, g, b)`, `rgb(r, g, b, a)` or space-separated
+///   `rgb(r g b)`, `rgb(r g b / a)`;
+/// - `rgb` and `rgba` are the same, either takes alpha or not;
+/// - red, green and blue are numbers `0..=255` or percentages; with commas
+///   all three must be the same kind;
+/// - alpha is a number `0..=1` or a percentage;
+/// - `none` (space-separated only) is `0`.
+///
+/// Also parses `hsl()` / `hsla()` the way [`Hsl`] does and converts it, and
+/// the [named colors](crate::named) of CSS (`rebeccapurple`, `transparent`),
+/// so a color from a config or CSS can be read without knowing its format.
+/// With the `std` or the `libm` feature, `oklab()` and `oklch()` too, the
+/// way [`Oklab`](crate::Oklab) and [`Oklch`](crate::Oklch) parse them;
+/// colors out of the range of `Rgb` are brought into it like `Rgb::from`
+/// does.
+///
+/// Case and whitespace around values are ignored. Numbers out of range are
+/// clamped, not rejected; non-finite ones (`inf`, `nan`, `1e999`) are an
+/// error.
 /// ```
 /// use colorsys::Rgb;
 ///
@@ -333,28 +347,51 @@ impl core::fmt::Display for Rgb {
 /// let c: Rgb = "FF800066".parse().unwrap();
 /// assert_eq!(c.to_hexa_string(), "#ff800066");
 ///
+/// let d: Rgb = "rgb(100% 50.2% 0 / 50%)".parse().unwrap();
+/// assert_eq!(d.to_css_string(), "rgba(255,128,0,0.5)");
+///
 /// let clamped: Rgb = "rgba(300, -5, 0, 1.5)".parse().unwrap();
 /// assert_eq!(clamped.to_css_string(), "rgb(255,0,0)");
 ///
-/// assert!("orange".parse::<Rgb>().is_err());
+/// let e: Rgb = "hsl(30deg 100% 50%)".parse().unwrap();
+/// assert_eq!(e.to_hex_string(), "#ff8000");
+///
+/// let f: Rgb = "Orange".parse().unwrap();
+/// assert_eq!(f.to_hex_string(), "#ffa500");
+///
+/// assert!("orange1".parse::<Rgb>().is_err());
 /// ```
 impl core::str::FromStr for Rgb {
   type Err = ParseError;
   fn from_str(s: &str) -> Result<Rgb, ParseError> {
     if starts_with_ignore_case(s, "rgb") {
-      let ([r, g, b], alpha) =
-        from_str::rgb(s).ok_or(ParseError::InvalidRgb)?;
-      return Ok(Rgb::new(r, g, b).with_alpha(alpha.unwrap_or(RATIO_MAX)));
+      return from_str::rgb(s).map(Rgb::from).ok_or(ParseError::InvalidRgb);
     }
-    Rgb::from_hex(s).map_err(|_| {
-      let hex = s.trim();
-      let looks_like_hex = hex.starts_with('#')
-        || !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit());
-      if looks_like_hex {
-        ParseError::InvalidHex
-      } else {
-        ParseError::UnknownFormat
+    if starts_with_ignore_case(s, "hsl") {
+      return s.parse::<Hsl>().map(Rgb::from);
+    }
+    #[cfg(any(feature = "std", feature = "libm"))]
+    {
+      if starts_with_ignore_case(s, "oklab") {
+        return s.parse::<crate::Oklab>().map(Rgb::from);
       }
+      if starts_with_ignore_case(s, "oklch") {
+        return s.parse::<crate::Oklch>().map(Rgb::from);
+      }
+    }
+    if let Ok(color) = Rgb::from_hex(s) {
+      return Ok(color);
+    }
+    let s = s.trim();
+    if let Some(color) = crate::named::find(s) {
+      return Ok(color);
+    }
+    let looks_like_hex = s.starts_with('#')
+      || !s.is_empty() && s.bytes().all(|b| b.is_ascii_hexdigit());
+    Err(if looks_like_hex {
+      ParseError::InvalidHex
+    } else {
+      ParseError::UnknownFormat
     })
   }
 }

@@ -1,8 +1,9 @@
-use super::Rgb;
+use crate::consts::{REC601_FACTORS, REC709_FACTORS, REC2100_FACTORS};
 
-/// How [`Rgb::grayscale_with`] computes the gray level `y`; every channel
-/// becomes `y`. Weights are applied to the stored (gamma-encoded sRGB)
-/// values, so the weighted methods give luma, not linear luminance.
+/// How [`Rgb::grayscale_with`](crate::Rgb::grayscale_with) computes the
+/// gray level `y`; every channel becomes `y`. Weights are applied to the
+/// stored (gamma-encoded) values, so the weighted methods give luma, not
+/// linear luminance.
 ///
 /// More methods may be added, so the enum is `#[non_exhaustive]`.
 /// ```
@@ -19,11 +20,12 @@ pub enum GrayScaleMethod {
   /// `(r + g + b) / 3`.
   Average,
   /// `(max + min) / 2` of the channels: the HSL lightness of the color, which
-  /// is kept. The default of [`Rgb::grayscale`], as in CSS preprocessors.
+  /// is kept. The default of
+  /// [`Rgb::grayscale`](crate::Rgb::grayscale), as in CSS preprocessors.
   HslLightness,
   /// Luma by ITU-R BT.601 (SDTV): `0.299 r + 0.587 g + 0.114 b`.
   Rec601,
-  /// Luma by ITU-R BT.709 (HDTV, sRGB primaries):
+  /// Luma by ITU-R BT.709 (HDTV):
   /// `0.2126 r + 0.7152 g + 0.0722 b`, the weights of CSS
   /// `filter: grayscale(1)`.
   Rec709,
@@ -31,65 +33,17 @@ pub enum GrayScaleMethod {
   Rec2100,
 }
 
-const R_REC601_FACTOR: f64 = 0.299;
-const G_REC601_FACTOR: f64 = 0.587;
-const B_REC601_FACTOR: f64 = 0.114;
-const REC601_FACTORS: [f64; 3] =
-  [R_REC601_FACTOR, G_REC601_FACTOR, B_REC601_FACTOR];
-
-const R_REC709_FACTOR: f64 = 0.2126;
-const G_REC709_FACTOR: f64 = 0.7152;
-const B_REC709_FACTOR: f64 = 0.0722;
-const REC709_FACTORS: [f64; 3] =
-  [R_REC709_FACTOR, G_REC709_FACTOR, B_REC709_FACTOR];
-
-const R_REC2100_FACTOR: f64 = 0.2627;
-const G_REC2100_FACTOR: f64 = 0.6780;
-const B_REC2100_FACTOR: f64 = 0.0593;
-const REC2100_FACTORS: [f64; 3] =
-  [R_REC2100_FACTOR, G_REC2100_FACTOR, B_REC2100_FACTOR];
-
-fn set_gray(rgb: &mut Rgb, y: f64) {
-  rgb.r = y;
-  rgb.g = y;
-  rgb.b = y;
-}
-
-/// Sets every channel to the weighted sum (luma) of the channels.
-fn mul(rgb: &mut Rgb, [fr, fg, fb]: [f64; 3]) {
-  let y = rgb.r * fr + rgb.g * fg + rgb.b * fb;
-  set_gray(rgb, y);
-}
-
-fn rgb_to_grayscale_rec601(rgb: &mut Rgb) {
-  mul(rgb, REC601_FACTORS)
-}
-
-fn rgb_to_grayscale_rec709(rgb: &mut Rgb) {
-  mul(rgb, REC709_FACTORS);
-}
-
-fn rgb_to_grayscale_rec2100(rgb: &mut Rgb) {
-  mul(rgb, REC2100_FACTORS);
-}
-
-fn rgb_to_grayscale_avg(rgb: &mut Rgb) {
-  set_gray(rgb, (rgb.r + rgb.g + rgb.b) / 3.0);
-}
-
-fn rgb_to_grayscale_hsl_lightness(rgb: &mut Rgb) {
-  let max = rgb.r.max(rgb.g).max(rgb.b);
-  let min = rgb.r.min(rgb.g).min(rgb.b);
-  set_gray(rgb, (max + min) / 2.0);
-}
-
-pub fn rgb_grayscale(rgb: &mut Rgb, method: GrayScaleMethod) {
+/// The gray level `y` of a color, `[r, g, b]`, by `method`.
+pub(crate) fn gray_level([r, g, b]: [f64; 3], method: GrayScaleMethod) -> f64 {
+  // `fr r + fg g + fb b` with `fb = 1 - fr - fg`, written so that a gray,
+  // white too, gives exactly its own level
+  let weighted = |[fr, fg, _]: [f64; 3]| b + (r - b) * fr + (g - b) * fg;
   match method {
-    GrayScaleMethod::Average => rgb_to_grayscale_avg(rgb),
-    GrayScaleMethod::HslLightness => rgb_to_grayscale_hsl_lightness(rgb),
-    GrayScaleMethod::Rec601 => rgb_to_grayscale_rec601(rgb),
-    GrayScaleMethod::Rec709 => rgb_to_grayscale_rec709(rgb),
-    GrayScaleMethod::Rec2100 => rgb_to_grayscale_rec2100(rgb),
+    GrayScaleMethod::Average => (r + g + b) / 3.0,
+    GrayScaleMethod::HslLightness => (r.max(g).max(b) + r.min(g).min(b)) / 2.0,
+    GrayScaleMethod::Rec601 => weighted(REC601_FACTORS),
+    GrayScaleMethod::Rec709 => weighted(REC709_FACTORS),
+    GrayScaleMethod::Rec2100 => weighted(REC2100_FACTORS),
   }
 }
 
@@ -103,9 +57,8 @@ mod test {
     for (method, expected) in
       [(Rec601, 124.2), (Rec709, 117.65), (Rec2100, 123.305)]
     {
-      let mut rgb = Rgb::from([200.0, 100.0, 50.0]);
-      rgb = rgb.grayscale_with(method);
-      for v in rgb.to_array() {
+      let gray = Rgb::from([200.0, 100.0, 50.0]).grayscale_with(method);
+      for v in gray.to_array() {
         assert!((v - expected).abs() < 0.01, "{} != {}", v, expected);
       }
     }

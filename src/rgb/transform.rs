@@ -1,14 +1,17 @@
 use consts::RGB_UNIT_MAX;
 
 use super::Rgb;
-use super::grayscale::{GrayScaleMethod, rgb_grayscale};
+use super::grayscale::{GrayScaleMethod, gray_level};
+use crate::common::mix::mix_units;
+use crate::normalize::{normalize_ratio, normalize_rgb_unit};
 use crate::{Hsl, consts};
 
 /// Color transformations. They return a new color, so they can be chained:
 /// `rgb.lighten(10.0).rotate_hue(30.0)`; to change a color in place write
-/// `rgb = rgb.lighten(10.0)`. Alpha is kept. All except
-/// [`invert`](Rgb::invert) and [`grayscale_with`](Rgb::grayscale_with) work
-/// in HSL, see the same methods of [`Hsl`].
+/// `rgb = rgb.lighten(10.0)`. Alpha is kept, except in [`mix`](Rgb::mix),
+/// which mixes it too. [`lighten`](Rgb::lighten), [`saturate`](Rgb::saturate)
+/// and [`rotate_hue`](Rgb::rotate_hue) work in HSL, see the same methods of
+/// [`Hsl`]; `mix` works in sRGB.
 impl Rgb {
   /// Adds `amt` to HSL lightness, in percentage points: `10.0` turns
   /// lightness `50` into `60`. Negative values darken; the result is clamped
@@ -73,9 +76,8 @@ impl Rgb {
   /// ```
   #[must_use]
   pub fn grayscale_with(self, method: GrayScaleMethod) -> Rgb {
-    let mut c = self;
-    rgb_grayscale(&mut c, method);
-    c
+    let y = normalize_rgb_unit(gray_level(self.to_array(), method));
+    Rgb { r: y, g: y, b: y, ..self }
   }
 
   /// Inverts every channel: `255 - value`.
@@ -86,11 +88,46 @@ impl Rgb {
   /// ```
   #[must_use]
   pub const fn invert(self) -> Rgb {
-    let mut c = self;
-    c.r = RGB_UNIT_MAX - c.r;
-    c.g = RGB_UNIT_MAX - c.g;
-    c.b = RGB_UNIT_MAX - c.b;
-    c
+    Rgb {
+      r: RGB_UNIT_MAX - self.r,
+      g: RGB_UNIT_MAX - self.g,
+      b: RGB_UNIT_MAX - self.b,
+      ..self
+    }
+  }
+
+  /// The color `t` of the way from this one to `other`: `0.0` gives this
+  /// color, `1.0` gives `other`, `0.5` the middle. `t` out of `0.0..=1.0` is
+  /// clamped, `NaN` is `0.0`.
+  ///
+  /// The channels are mixed as stored, in sRGB, like CSS
+  /// `color-mix(in srgb, ..)` does. Alpha is premultiplied, as in CSS: a
+  /// color counts as much as it is opaque, so a transparent one does not
+  /// tint the mix. For gradients mix `Oklab` colors instead: in sRGB the
+  /// middle of two colors often looks duller and darker than expected.
+  /// ```
+  /// use colorsys::Rgb;
+  /// let red = Rgb::from([255, 0, 0]);
+  /// let blue = Rgb::from([0, 0, 255]);
+  /// assert_eq!(red.mix(blue, 0.5).to_array(), [127.5, 0.0, 127.5]);
+  /// assert_eq!(red.mix(blue, 0.0), red);
+  ///
+  /// // a transparent color makes the mix transparent, not bluer
+  /// let mix = red.mix(blue.with_alpha(0.0), 0.5);
+  /// assert_eq!(mix.to_css_string(), "rgba(255,0,0,0.5)");
+  /// ```
+  #[must_use]
+  #[inline]
+  pub fn mix(self, other: Rgb, t: f64) -> Rgb {
+    match normalize_ratio(t) {
+      0.0 => self,
+      1.0 => other,
+      t => {
+        let (rgb, alpha) =
+          mix_units((self.to_array(), self.a), (other.to_array(), other.a), t);
+        Rgb::from(rgb).with_alpha(alpha)
+      }
+    }
   }
 }
 

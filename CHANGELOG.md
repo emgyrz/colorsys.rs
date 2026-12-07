@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.2.0 (2026-12-07)
+
+### Added
+- `Oklab` and `Oklch`: perceptual color models, with conversions to and
+  from `Rgb`, `oklab()` / `oklch()` strings and transformations in Oklch.
+  `"oklch(..)".parse::<Rgb>()` reads these strings too. New errors
+  `ParseError::InvalidOklab`, `InvalidOklch`.
+- `parse` reads the CSS Color 4 syntax of `rgb()` and `hsl()`:
+  `rgb(255 128 0 / 50%)`, percentages, hue units (`0.5turn`), `none`.
+- `Rgb` parses `hsl()` and CSS named colors too; the `named` module has them
+  as constants (`named::REBECCAPURPLE`).
+- `mix` for `Rgb`, `Hsl`, `Oklab` and `Oklch`, like CSS `color-mix()`.
+- `distance` for `Rgb`, `Oklab` and `Oklch`: how different two colors look
+  (ΔEOK of CSS Color 4).
+- `Rgb::luminance` and `Rgb::contrast_ratio` of WCAG, `Rgb::is_light`: black
+  text on the color has a higher contrast than white.
+- `Rgb::to_linear` and `Rgb::from_linear`: linear light.
+- `Rgb::from_hex_const`: hex in a `const`, a string that is not hex is a
+  compile error.
+- `Cmyk` from `[f64; 5]`, with alpha.
+- `libm` feature: everything above that needs float math (Oklab, Oklch,
+  luminance, contrast, linear light, `Rgb::distance`) works without `std`
+  with it.
+
+### Changed
+- Performance improvements.
+- `Hsl::to_css_string` writes a hue that rounds to `360` as `0`.
+
+### Fixed
+- `Rgb::grayscale_with` with `Rec709` and `Rec2100` keeps a gray as it is:
+  white became `254.99999999999997` and `255.00000000000003`, out of range.
+
 ## 1.1.1 (2026-12-05)
 
 ### Changed

@@ -4,17 +4,16 @@ use alloc::string::String;
 use crate::common::approx::{
   DEFAULT_APPROX_EQ_PRECISION, approx_arrays, approx_hue,
 };
-use crate::common::{f64_round, hsl_from_str, starts_with_ignore_case};
+use crate::common::{f64_round, starts_with_ignore_case};
 use crate::consts::{HUE_MAX, PERCENT_MAX, RATIO_MAX};
-use crate::normalize::{
-  normalize_hue, normalize_percent, normalize_ratio, round_ratio,
-};
+use crate::normalize::{normalize_hue, normalize_percent, round};
 use crate::{ParseError, Rgb};
 
 #[cfg(test)]
 mod tests;
 
 mod from;
+mod from_str;
 mod transform;
 
 /// The HSL color model: hue from `0.0` to `360.0` degrees, saturation and
@@ -48,11 +47,11 @@ pub struct Hsl {
   pub(crate) a: f64,
 }
 
-serde_def!(Hsl, HslSerde, 3, [h, s, l]);
+serde_def!(Hsl, HslSerde, [h, s, l], a);
+alpha_def!(Hsl, a);
 ratio_def!(
   Hsl,
   3,
-  4,
   [HUE_MAX, PERCENT_MAX, PERCENT_MAX],
   r#"use colorsys::Hsl;
 
@@ -85,17 +84,21 @@ impl Hsl {
   }
 
   /// `hsl(h,s%,l%)`, or `hsla(h,s%,l%,a)` if alpha rounded to hundredths is
-  /// below `1`. Units are rounded to integers.
+  /// below `1`. Units are rounded to integers; a hue rounded up to `360` is
+  /// written as `0`.
   /// ```
   /// use colorsys::Hsl;
   /// let c = Hsl::new(120.4, 50.0, 49.6);
   /// assert_eq!(c.to_css_string(), "hsl(120,50%,50%)");
   /// assert_eq!(c.with_alpha(0.456).to_css_string(), "hsla(120,50%,50%,0.46)");
+  /// assert_eq!(Hsl::new(359.6, 50.0, 50.0).to_css_string(), "hsl(0,50%,50%)");
   /// ```
   #[must_use]
   pub fn to_css_string(&self) -> String {
     let [h, s, l] = self.to_array().map(f64_round);
-    match round_ratio(self.a) {
+    // a hue just below 360 rounds up to it
+    let h = if h >= HUE_MAX { 0.0 } else { h };
+    match round(self.a, 2) {
       RATIO_MAX => format!("hsl({h},{s}%,{l}%)"),
       a => format!("hsla({h},{s}%,{l}%,{a})"),
     }
@@ -168,50 +171,6 @@ impl Hsl {
     self
   }
 
-  /// Alpha channel, from `0.0` (transparent) to `1.0` (opaque).
-  #[inline]
-  #[must_use]
-  pub const fn alpha(&self) -> f64 {
-    self.a
-  }
-
-  /// Sets alpha. Values out of `0.0..=1.0` are clamped, `NaN` becomes `0.0`.
-  /// ```
-  /// use colorsys::Hsl;
-  /// let mut c = Hsl::default();
-  /// c.set_alpha(0.45);
-  /// assert_eq!(c.alpha(), 0.45);
-  /// c.set_alpha(123.0);
-  /// assert_eq!(c.alpha(), 1.0);
-  /// ```
-  #[inline]
-  pub const fn set_alpha(&mut self, a: f64) {
-    self.a = normalize_ratio(a);
-  }
-
-  /// The same color with alpha `a`, clamped like in
-  /// [`set_alpha`](Hsl::set_alpha).
-  #[must_use]
-  #[inline]
-  pub const fn with_alpha(mut self, a: f64) -> Hsl {
-    self.set_alpha(a);
-    self
-  }
-
-  /// Adds `amt` to alpha (negative makes the color more transparent).
-  /// The result is clamped like in [`set_alpha`](Hsl::set_alpha).
-  /// ```
-  /// use colorsys::Hsl;
-  /// let c = Hsl::default().opacify(-0.3);
-  /// assert!((c.alpha() - 0.7).abs() < 1e-12);
-  /// ```
-  #[must_use]
-  #[inline]
-  pub const fn opacify(self, amt: f64) -> Hsl {
-    let a = self.a + amt;
-    self.with_alpha(a)
-  }
-
   /// `true` if every unit and alpha differ by at most `1e-9`. Hue is compared
   /// as an angle: `359.9999999999` and `0.0` are equal. To compare different
   /// color models, convert first: `hsl.approx_eq(&Hsl::from(rgb))`.
@@ -260,13 +219,25 @@ impl Default for Hsl {
 //
 // FromStr
 //
-/// Parses `hsl(h,s%,l%)` / `hsla(h,s%,l%,a)`. Case and surrounding
-/// whitespace are ignored, `%` after saturation and lightness may be omitted.
-/// Numbers out of range are not rejected: hue wraps around, saturation and
-/// lightness are clamped to `0..=100`, alpha to `0..=1`. Non-finite numbers
-/// (`inf`, `nan`, `1e999`) are an error.
+/// Parses CSS `hsl()` / `hsla()` as in CSS Color 4:
+/// - comma-separated `hsl(h, s%, l%)`, `hsl(h, s%, l%, a)` or
+///   space-separated `hsl(h s% l%)`, `hsl(h s% l% / a)`;
+/// - `hsl` and `hsla` are the same, either takes alpha or not;
+/// - hue is a number of degrees or an angle: `deg`, `rad`, `grad`, `turn`;
+/// - `%` after saturation and lightness may be omitted (CSS requires it
+///   with commas);
+/// - alpha is a number `0..=1` or a percentage;
+/// - `none` (space-separated only) is `0`.
+///
+/// Case and whitespace around values are ignored. Numbers out of range are
+/// not rejected: hue wraps around, saturation and lightness are clamped to
+/// `0..=100`, alpha to `0..=1`. Non-finite numbers (`inf`, `nan`, `1e999`)
+/// are an error.
+///
+/// Only `hsl()` is accepted. For a string in any format (hex, `rgb()`,
+/// `hsl()`) parse [`Rgb`] and convert it.
 /// ```
-/// use colorsys::Hsl;
+/// use colorsys::{Hsl, ParseError, Rgb};
 ///
 /// let hsl: Hsl = "hsla(390, 50%, 50%, 0.5)".parse().unwrap();
 /// assert_eq!(hsl.to_css_string(), "hsla(30,50%,50%,0.5)");
@@ -274,7 +245,14 @@ impl Default for Hsl {
 /// let clamped: Hsl = "hsl(30, 150%, -10%)".parse().unwrap();
 /// assert_eq!(clamped.to_array(), [30.0, 100.0, 0.0]);
 ///
+/// let turn: Hsl = "hsl(0.5turn 50% 50% / 25%)".parse().unwrap();
+/// assert_eq!(turn.to_css_string(), "hsla(180,50%,50%,0.25)");
+///
 /// assert_eq!("hsl(30,50,50)".parse::<Hsl>().unwrap(), "hsl(30,50%,50%)".parse().unwrap());
+///
+/// assert_eq!("#ff8000".parse::<Hsl>(), Err(ParseError::UnknownFormat));
+/// let any = "#ff8000".parse::<Rgb>().map(Hsl::from).unwrap();
+/// assert_eq!(any.to_css_string(), "hsl(30,100%,50%)");
 /// ```
 impl core::str::FromStr for Hsl {
   type Err = ParseError;
@@ -282,8 +260,7 @@ impl core::str::FromStr for Hsl {
     if !starts_with_ignore_case(s, "hsl") {
       return Err(ParseError::UnknownFormat);
     }
-    let ([h, s, l], alpha) = hsl_from_str(s).ok_or(ParseError::InvalidHsl)?;
-    Ok(Hsl::new(h, s, l).with_alpha(alpha.unwrap_or(RATIO_MAX)))
+    from_str::hsl(s).map(Hsl::from).ok_or(ParseError::InvalidHsl)
   }
 }
 

@@ -19,15 +19,21 @@ jobs:
     - name: Update toolchain
       run: |
         rustup update stable
-        rustup component add clippy
+        rustup component add clippy rustfmt
+    - name: Check formatting
+      run: cargo fmt --check
     - name: Run tests with all features
       run: cargo test --verbose --all-features
     - name: Run tests without default features
       run: cargo test --verbose --no-default-features
+    - name: Run tests without std, with libm
+      run: cargo test --verbose --no-default-features --features libm
     - name: Clippy with all features
       run: cargo clippy --all-targets --all-features -- -D warnings
     - name: Clippy without default features
       run: cargo clippy --all-targets --no-default-features -- -D warnings
+    - name: Clippy without std, with libm
+      run: cargo clippy --all-targets --no-default-features --features libm -- -D warnings
     - name: Docs
       run: cargo doc --no-deps --all-features
       env:
@@ -39,6 +45,7 @@ jobs:
         rustup target add thumbv7em-none-eabihf
         cargo build --verbose --no-default-features --target thumbv7em-none-eabihf
         cargo build --verbose --no-default-features --features serde --target thumbv7em-none-eabihf
+        cargo build --verbose --no-default-features --features libm,serde --target thumbv7em-none-eabihf
 
   msrv:
 
@@ -53,3 +60,5 @@ jobs:
       run: cargo +1.85 test --verbose --all-features
     - name: Build on the MSRV without default features
       run: cargo +1.85 build --verbose --no-default-features
+    - name: Build on the MSRV without std, with libm
+      run: cargo +1.85 build --verbose --no-default-features --features libm

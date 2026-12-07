@@ -96,8 +96,34 @@ fn parse_percent_and_whitespace() {
     "hsl(120%, 50%, 50%)",
     "hsl(1 20, 50%, 50%)",
     "hsl(120, 50 %, 50%)",
-    "hsla(120, 50%, 50%, 0.5%)",
+    "hsl(120deg, 50deg, 50%)",
+    "hsl(120 50% 50%, 0.5)",
   ] {
+    assert_eq!(s.parse::<Hsl>(), Err(ParseError::InvalidHsl), "{}", s);
+  }
+}
+
+#[test]
+fn parse_css_color_4() {
+  for (s, expected) in [
+    ("hsl(120 50% 50%)", [120.0, 50.0, 50.0, 1.0]),
+    ("hsl(120 50 50 / 0.5)", [120.0, 50.0, 50.0, 0.5]),
+    ("hsl(120deg 50% 50% / 25%)", [120.0, 50.0, 50.0, 0.25]),
+    ("hsl(0.25turn, 50%, 50%)", [90.0, 50.0, 50.0, 1.0]),
+    ("hsl(100grad 50% 50%)", [90.0, 50.0, 50.0, 1.0]),
+    ("hsl(none none 50% / none)", [0.0, 0.0, 50.0, 0.0]),
+    ("hsla(120 50% 50%)", [120.0, 50.0, 50.0, 1.0]),
+    ("hsl(120,50%,50%,0.5)", [120.0, 50.0, 50.0, 0.5]),
+    ("hsla(120, 50%, 50%, 50%)", [120.0, 50.0, 50.0, 0.5]),
+  ] {
+    let hsl: Hsl = s.parse().unwrap();
+    let got = hsl.to_array_alpha();
+    for (g, e) in got.iter().zip(expected) {
+      assert!((g - e).abs() < 1e-9, "{} -> {:?}", s, got);
+    }
+  }
+  for s in ["hsl(120,none,50%)", "hsl(120 50% 50% / 1deg)", "hsl(1rad%, 1, 1)"]
+  {
     assert_eq!(s.parse::<Hsl>(), Err(ParseError::InvalidHsl), "{}", s);
   }
 }

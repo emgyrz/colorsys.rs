@@ -63,3 +63,44 @@ fn missing_unit_is_an_error() {
   assert!(from_str::<Rgb>(r#"{"r": 1, "g": 2}"#).is_err());
   assert!(from_str::<Hsl>(r#"{"r": 1, "g": 2, "b": 3}"#).is_err());
 }
+
+/// `a` is a unit of Oklab, so its alpha is `alpha`.
+#[cfg(any(feature = "std", feature = "libm"))]
+#[test]
+fn oklab() {
+  use colorsys::Oklab;
+
+  let lab = Oklab::new(0.5, 0.1, -0.2).with_alpha(0.25);
+  assert_eq!(
+    to_value(lab).unwrap(),
+    json!({"l": 0.5, "a": 0.1, "b": -0.2, "alpha": 0.25})
+  );
+  let s = serde_json::to_string(&lab).unwrap();
+  assert_eq!(from_str::<Oklab>(&s).unwrap(), lab);
+
+  // alpha is optional, lightness is clamped
+  assert_eq!(
+    from_str::<Oklab>(r#"{"l": 2, "a": 0.1, "b": -0.2}"#).unwrap(),
+    Oklab::new(1.0, 0.1, -0.2)
+  );
+}
+
+#[cfg(any(feature = "std", feature = "libm"))]
+#[test]
+fn oklch() {
+  use colorsys::Oklch;
+
+  let lch = Oklch::new(0.5, 0.1, 200.0).with_alpha(0.25);
+  assert_eq!(
+    to_value(lch).unwrap(),
+    json!({"l": 0.5, "c": 0.1, "h": 200.0, "alpha": 0.25})
+  );
+  let s = serde_json::to_string(&lch).unwrap();
+  assert_eq!(from_str::<Oklch>(&s).unwrap(), lch);
+
+  // alpha is optional, hue wraps around, chroma below zero becomes zero
+  assert_eq!(
+    from_str::<Oklch>(r#"{"l": 0.5, "c": -1, "h": -90}"#).unwrap(),
+    Oklch::new(0.5, 0.0, 270.0)
+  );
+}

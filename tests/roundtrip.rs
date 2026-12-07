@@ -135,6 +135,7 @@ fn ansi_system_and_gray_colors() {
   for (code, rgb) in system.iter().enumerate() {
     assert_eq!(&Rgb::from(Ansi256(code as u8)).to_u8(), rgb, "{}", code);
   }
+  // 24 grays from 8 to 238 in steps of 10
   for code in 232..=255u8 {
     let v = (code - 232) * 10 + 8;
     assert_eq!(Rgb::from(Ansi256(code)).to_u8(), [v, v, v]);
@@ -145,10 +146,10 @@ fn ansi_system_and_gray_colors() {
 fn ratio_round_trips() {
   let rgb = Rgb::new(12.0, 200.0, 255.0).with_alpha(0.3);
   let ratio = rgb.to_ratio_alpha();
-  assert!((ratio[0] - 12.0 / 255.0).abs() < 1e-12);
-  assert_eq!((ratio[2], ratio[3]), (1.0, 0.3));
+  let [r, g, b, alpha] = ratio;
+  assert!((r - 12.0 / 255.0).abs() < 1e-12);
+  assert_eq!((b, alpha), (1.0, 0.3));
   assert!(Rgb::from_ratio_alpha(ratio).approx_eq(&rgb));
-  let [r, g, b, _] = ratio;
   assert!(Rgb::from_ratio([r, g, b]).approx_eq(&Rgb::new(12.0, 200.0, 255.0)));
 
   let hsl = Hsl::new(270.0, 40.0, 60.0).with_alpha(0.7);
@@ -157,8 +158,9 @@ fn ratio_round_trips() {
 
   let cmyk = Cmyk::new(10.0, 20.0, 30.0, 40.0).with_alpha(0.5);
   let ratio = cmyk.to_ratio_alpha();
-  assert!((ratio[3] - 0.4).abs() < 1e-12);
-  assert_eq!(ratio[4], 0.5);
+  let [_, _, _, key, alpha] = ratio;
+  assert!((key - 0.4).abs() < 1e-12);
+  assert_eq!(alpha, 0.5);
   assert!(Cmyk::from_ratio_alpha(ratio).approx_eq(&cmyk));
 }
 

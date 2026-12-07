@@ -1,14 +1,14 @@
 [package]
 name = "colorsys"
-version = "1.1.1"
-description = "Easy-to-use color conversion and manipulation: RGB, HSL, CMYK and ANSI 256 colors, CSS color parsing, lighten, saturate, rotate hue, grayscale. Works without std"
+version = "1.2.0"
+description = "Easy-to-use color conversion and manipulation: RGB, HSL, Oklab, Oklch, CMYK and ANSI 256 colors, CSS color parsing and named colors, lighten, saturate, rotate hue, mix, contrast. Works without std"
 authors = ["mz <emgyrz@gmail.com>"]
 license = "MIT"
 homepage = "https://github.com/emgyrz/colorsys.rs"
 repository = "https://github.com/emgyrz/colorsys.rs.git"
 # The test checks the files of assets/, so it cannot run without them.
 exclude = ["assets/", "tests/readme_images.rs"]
-keywords = ["color", "css", "hsl", "ansi", "terminal"]
+keywords = ["color", "css", "oklch", "ansi", "terminal"]
 categories = ["graphics", "no-std"]
 edition = "2024"
 rust-version = "1.85"
@@ -16,11 +16,22 @@ readme = "README.md"
 
 [dependencies]
 serde = { version = "1.0", default-features = false, features = ["derive"], optional = true }
+libm = { version = "0.2.15", optional = true }
 
 [features]
 default = [ "std" ]
 std = []
 serde = ["dep:serde"]
+libm = ["dep:libm"]
+
+# The examples use Oklch, Oklab and contrast, which need float math.
+[[example]]
+name = "palette"
+required-features = ["std"]
+
+[[example]]
+name = "terminal"
+required-features = ["std"]
 
 [dev-dependencies]
 serde_json = "1"

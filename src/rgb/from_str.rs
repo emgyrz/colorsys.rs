@@ -1,24 +1,17 @@
-#[cfg(not(feature = "std"))]
-use alloc::vec::Vec;
+use crate::common::{CssArg, parse_color_fn};
+use crate::consts::RGB_UNIT_MAX;
 
-use crate::common::split_css_fn;
-
-/// `None` if `s` is not `rgb(r,g,b)` / `rgba(r,g,b,a)` with finite numbers.
+/// `[r, g, b, alpha]`, or `None` if `s` is not a CSS `rgb()` / `rgba()`.
 /// Values out of range are returned as is and clamped by the caller.
-pub fn rgb(s: &str) -> Option<([f64; 3], Option<f64>)> {
-  let lower = s.to_lowercase();
-  let (args, with_alpha) = split_css_fn(&lower, "rgb")?;
-
-  let mut nums = Vec::with_capacity(args.len());
-  for arg in &args {
-    match arg.parse::<f64>() {
-      // `inf` and `NaN` are rejected
-      Ok(num) if num.is_finite() => nums.push(num),
-      _ => return None,
+pub fn rgb(s: &str) -> Option<[f64; 4]> {
+  let css = parse_color_fn(s, &["rgb", "rgba"], true)?;
+  // The legacy syntax takes all numbers or all percentages.
+  if css.legacy {
+    let percents = css.args.map(|a| matches!(a, CssArg::Percent(_)));
+    if percents != [percents[0]; 3] {
+      return None;
     }
   }
-  let rgb = [nums[0], nums[1], nums[2]];
-  let alpha = if with_alpha { Some(nums[3]) } else { None };
-
-  Some((rgb, alpha))
+  let unit = |arg: CssArg| arg.scaled(RGB_UNIT_MAX);
+  css.units(unit, unit, unit)
 }

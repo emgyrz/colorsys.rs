@@ -54,7 +54,9 @@ pub const fn normalize_hue(h: f64) -> f64 {
   if h.is_nan() || h == ALL_MIN || h >= HUE_MAX { ALL_MIN } else { h }
 }
 
-#[inline]
-pub fn round_ratio(r: f64) -> f64 {
-  f64_round(r * 100.0) / 100.0
+/// `v` rounded to `decimals`; `-0.0` becomes `0.0`.
+pub(crate) fn round(v: f64, decimals: u32) -> f64 {
+  let k = [1.0, 10.0, 100.0, 1e3, 1e4, 1e5][decimals as usize];
+  let r = f64_round(v * k) / k;
+  if r == 0.0 { 0.0 } else { r }
 }

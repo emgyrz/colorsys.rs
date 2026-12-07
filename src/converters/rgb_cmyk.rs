@@ -3,7 +3,7 @@ use crate::{Cmyk, Rgb};
 
 #[inline]
 pub(crate) fn rgb_to_cmyk(rgb: &Rgb) -> Cmyk {
-  let [r, g, b] = rgb.to_array().map(|v| v / RGB_UNIT_MAX);
+  let [r, g, b] = rgb.to_ratio();
   let k = RATIO_MAX - r.max(g).max(b);
   let x = RATIO_MAX - k;
 

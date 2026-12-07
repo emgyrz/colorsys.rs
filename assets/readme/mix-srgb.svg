@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="24" viewBox="0 0 720 24">
+<clipPath id="r"><rect width="720" height="24" rx="6"/></clipPath>
+<g clip-path="url(#r)" shape-rendering="crispEdges">
+<rect x="0" width="20" height="24" fill="#ff0000"/>
+<rect x="20" width="20" height="24" fill="#f80700"/>
+<rect x="40" width="20" height="24" fill="#f00f00"/>
+<rect x="60" width="20" height="24" fill="#e91600"/>
+<rect x="80" width="20" height="24" fill="#e21d00"/>
+<rect x="100" width="20" height="24" fill="#db2400"/>
+<rect x="120" width="20" height="24" fill="#d32c00"/>
+<rect x="140" width="20" height="24" fill="#cc3300"/>
+<rect x="160" width="20" height="24" fill="#c53a00"/>
+<rect x="180" width="20" height="24" fill="#bd4200"/>
+<rect x="200" width="20" height="24" fill="#b64900"/>
+<rect x="220" width="20" height="24" fill="#af5000"/>
+<rect x="240" width="20" height="24" fill="#a85700"/>
+<rect x="260" width="20" height="24" fill="#a05f00"/>
+<rect x="280" width="20" height="24" fill="#996600"/>
+<rect x="300" width="20" height="24" fill="#926d00"/>
+<rect x="320" width="20" height="24" fill="#8a7500"/>
+<rect x="340" width="20" height="24" fill="#837c00"/>
+<rect x="360" width="20" height="24" fill="#7c8300"/>
+<rect x="380" width="20" height="24" fill="#758a00"/>
+<rect x="400" width="20" height="24" fill="#6d9200"/>
+<rect x="420" width="20" height="24" fill="#669900"/>
+<rect x="440" width="20" height="24" fill="#5fa000"/>
+<rect x="460" width="20" height="24" fill="#57a800"/>
+<rect x="480" width="20" height="24" fill="#50af00"/>
+<rect x="500" width="20" height="24" fill="#49b600"/>
+<rect x="520" width="20" height="24" fill="#42bd00"/>
+<rect x="540" width="20" height="24" fill="#3ac500"/>
+<rect x="560" width="20" height="24" fill="#33cc00"/>
+<rect x="580" width="20" height="24" fill="#2cd300"/>
+<rect x="600" width="20" height="24" fill="#24db00"/>
+<rect x="620" width="20" height="24" fill="#1de200"/>
+<rect x="640" width="20" height="24" fill="#16e900"/>
+<rect x="660" width="20" height="24" fill="#0ff000"/>
+<rect x="680" width="20" height="24" fill="#07f800"/>
+<rect x="700" width="20" height="24" fill="#00ff00"/>
+</g>
+</svg>

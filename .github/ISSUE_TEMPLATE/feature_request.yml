@@ -1,0 +1,17 @@
+name: Feature request
+description: A new color model, format, method or other idea
+labels: [enhancement]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What you want to do
+      description: The task, not the solution yet. What is hard or impossible now?
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: How it could look
+      description: Optional. A sketch of the API, a link to a spec (CSS, WCAG, ...).
+      render: rust

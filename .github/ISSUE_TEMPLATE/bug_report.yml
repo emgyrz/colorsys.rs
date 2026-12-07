@@ -1,0 +1,46 @@
+name: Bug report
+description: A wrong result, a panic or something that does not compile
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: The smallest code that shows the problem.
+      render: rust
+      placeholder: |
+        let rgb: colorsys::Rgb = "hsl(30, 100%, 50%)".parse().unwrap();
+        println!("{}", rgb.to_hex_string());
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens
+      description: The output, the error or the panic message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: If it is a color, where the expected value comes from (a browser, a spec, another tool) helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: colorsys version
+      placeholder: "1.1.1"
+    validations:
+      required: true
+  - type: input
+    id: features
+    attributes:
+      label: Cargo features
+      placeholder: default / default-features = false / serde
+  - type: input
+    id: rustc
+    attributes:
+      label: Rust version
+      description: Output of `rustc --version`.

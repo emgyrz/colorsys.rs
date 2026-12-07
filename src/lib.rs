@@ -1,22 +1,29 @@
-//! Color conversion and manipulation: RGB, HSL, CMYK and ANSI 256 colors,
-//! hex and CSS strings, lighten, saturate, rotate hue, grayscale. No
-//! required dependencies, works without `std`.
+//! Color conversion and manipulation: RGB, HSL, Oklab, Oklch, CMYK and
+//! ANSI 256 colors, hex and CSS strings, CSS named colors, lighten, saturate,
+//! rotate hue, grayscale, mixing, contrast and the distance between colors.
+//! No required dependencies, works without `std`.
 //!
 //! # Color models
 //!
-//! | Type        | Units                                                    | Strings                         |
-//! |-------------|----------------------------------------------------------|---------------------------------|
-//! | [`Rgb`]     | red, green, blue `0..=255`, alpha                        | hex, `rgb()`, `rgba()`          |
-//! | [`Hsl`]     | hue `0..360`, saturation, lightness `0..=100`, alpha     | `hsl()`, `hsla()`               |
-//! | [`Cmyk`]    | cyan, magenta, yellow, key `0..=100`, alpha              | `device-cmyk()` (output only)   |
-//! | [`Ansi256`] | color code `0..=255` of terminal emulators               |                                 |
+//! | Type        | Units                                                | Strings                                                           |
+//! |-------------|------------------------------------------------------|-------------------------------------------------------------------|
+//! | [`Rgb`]     | red, green, blue `0..=255`, alpha                    | hex, `rgb[a]()`, `hsl[a]()`, `oklab()`, `oklch()`, [names](named) |
+//! | [`Hsl`]     | hue `0..360`, saturation, lightness `0..=100`, alpha | `hsl()`, `hsla()`                                                 |
+//! | [`Oklab`]   | lightness `0..=1`, `a`, `b`, alpha                   | `oklab()`                                                         |
+//! | [`Oklch`]   | lightness `0..=1`, chroma, hue `0..360`, alpha       | `oklch()`                                                         |
+//! | [`Cmyk`]    | cyan, magenta, yellow, key `0..=100`, alpha          | `device-cmyk()` (output only)                                     |
+//! | [`Ansi256`] | color code `0..=255` of terminal emulators           |                                                                   |
+//!
+//! [`Oklab`], [`Oklch`] and `oklab()`, `oklch()` in [`Rgb`] need the `std` or
+//! the `libm` feature.
 //!
 //! Units are `f64`, alpha goes from `0.0` (transparent) to `1.0` (opaque, the
-//! default). A value out of range never fails: it is clamped to the range,
-//! and hue, being an angle, wraps around (`-10.0` becomes `350.0`). `NaN`
-//! becomes `0.0`. This holds wherever the value comes from: constructors,
-//! setters, parsing and transformations. Only in strings non-finite numbers
-//! (`inf`, `nan`, `1e999`) are errors.
+//! default). A value out of range never fails: it is brought into range as
+//! each type documents. Mostly it is clamped; hue, being an angle, wraps
+//! around (`-10.0` becomes `350.0`); `a` and `b` of [`Oklab`] have no range,
+//! chroma of [`Oklch`] none above. `NaN` becomes `0.0`. This holds wherever
+//! the value comes from: constructors, setters, parsing and transformations.
+//! Only in strings non-finite numbers (`inf`, `nan`, `1e999`) are errors.
 //!
 //! # Quick start
 //!
@@ -47,13 +54,20 @@
 //!
 //! // constructors, getters, `with_*` and `to_array` are `const`
 //! const OVERLAY: Rgb = Rgb::new(0.0, 0.0, 0.0).with_alpha(0.5);
+//! // hex too; a string that is not hex is a compile error
+//! const BG: Rgb = Rgb::from_hex_const("#1e1e2e");
 //! ```
 //!
 //! # Parsing
 //!
-//! [`Rgb`] parses hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`) and
-//! `rgb()` / `rgba()`, [`Hsl`] parses `hsl()` / `hsla()`. Errors are
-//! [`ParseError`]. Where only hex is allowed, use
+//! [`Rgb`] parses hex (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`),
+//! `rgb()` / `rgba()`, `hsl()` / `hsla()` (converted) and the
+//! [named colors](named) of CSS (`rebeccapurple`), [`Hsl`] parses
+//! `hsl()` / `hsla()`. Both take the
+//! comma-separated and the CSS Color 4 space-separated syntax
+//! (`rgb(255 136 0 / 50%)`). [`Oklab`] and [`Oklch`] parse `oklab()` and
+//! `oklch()`, and so does [`Rgb`] with the `std` or the `libm` feature.
+//! Errors are [`ParseError`]. Where only hex is allowed, use
 //! [`Rgb::from_hex`].
 //!
 //! ```
@@ -61,18 +75,24 @@
 //!
 //! let a: Rgb = "#f80".parse().unwrap();
 //! let b: Rgb = "rgba(255, 136, 0, 0.5)".parse().unwrap();
-//! let c: Hsl = "hsl(32, 100%, 50%)".parse().unwrap();
+//! let c: Hsl = "hsl(32deg 100% 50% / 50%)".parse().unwrap();
 //! assert_eq!(a, b.with_alpha(1.0));
+//! assert_eq!(Rgb::from(c), b);
 //!
-//! assert_eq!("orange".parse::<Rgb>(), Err(ParseError::UnknownFormat));
+//! let d: Rgb = "DarkOrange".parse().unwrap();
+//! assert_eq!(d.to_hex_string(), "#ff8c00");
+//!
+//! assert_eq!("orange1".parse::<Rgb>(), Err(ParseError::UnknownFormat));
 //! assert_eq!(Rgb::from_hex("rgb(255,136,0)"), Err(ParseError::InvalidHex));
 //! ```
 //!
 //! # Conversion
 //!
-//! Every pair of color types converts with [`From`] / [`Into`]: by value,
-//! and from [`Rgb`], [`Hsl`] and [`Cmyk`] also by reference. Alpha is kept
-//! ([`Ansi256`] has none: converted from it, colors are opaque).
+//! Colors convert with [`From`] / [`Into`]: [`Rgb`], [`Hsl`], [`Cmyk`] and
+//! [`Ansi256`] into each other, [`Oklab`] and [`Oklch`] into each other and
+//! [`Rgb`]; other pairs go through [`Rgb`]. By value, and from every type but
+//! [`Ansi256`] also by reference. Alpha is kept ([`Ansi256`] has none:
+//! converted from it, colors are opaque).
 //!
 //! ```
 //! use colorsys::{Ansi256, Cmyk, Hsl, Rgb};
@@ -102,15 +122,38 @@
 //! # Transformations
 //!
 //! [`lighten`](Rgb::lighten), [`saturate`](Rgb::saturate),
-//! [`rotate_hue`](Rgb::rotate_hue), [`grayscale`](Rgb::grayscale),
-//! [`invert`](Rgb::invert) and [`opacify`](Rgb::opacify) take the color by
-//! value and return a new one, so they chain. They exist on [`Rgb`], [`Hsl`]
-//! and [`Cmyk`]. Lightness, saturation and hue are those of HSL, as in CSS
-//! preprocessors.
+//! [`rotate_hue`](Rgb::rotate_hue), [`grayscale`](Rgb::grayscale)
+//! and [`invert`](Rgb::invert) take the color by value and return a new
+//! one, so they chain. They exist on [`Rgb`], [`Hsl`] and [`Cmyk`].
+//! Lightness, saturation and hue are those of HSL, as in CSS preprocessors.
+//!
+//! [`Oklch`] has [`lighten`](Oklch::lighten), [`saturate`](Oklch::saturate),
+//! [`rotate_hue`](Oklch::rotate_hue) and [`grayscale`](Oklch::grayscale)
+//! too, which change the color about evenly to the eye. Their result can be
+//! out of the range of [`Rgb`]; `Rgb::from` brings it back by lowering
+//! chroma, keeping lightness and hue up to a difference the eye cannot see.
+//!
+//! ```
+//! # #[cfg(any(feature = "std", feature = "libm"))] {
+//! use colorsys::{Oklch, Rgb};
+//!
+//! let orange = Rgb::from([255, 128, 0]);
+//! // in HSL the result is much lighter than orange, in Oklch it is not
+//! assert_eq!(orange.rotate_hue(120.0).to_hex_string(), "#00ff80");
+//! let teal = Rgb::from(Oklch::from(orange).rotate_hue(120.0));
+//! assert_eq!(teal.to_hex_string(), "#00c89e");
+//! # }
+//! ```
+//!
+//! [`mix`](Rgb::mix) mixes two colors like CSS `color-mix()`, in the model of
+//! the type: sRGB for [`Rgb`], HSL for [`Hsl`]. [`Oklab`] and [`Oklch`] mix
+//! about evenly to the eye, which suits gradients.
 //!
 //! To set a unit to a value, `with_*` methods ([`with_red`](Rgb::with_red),
 //! [`with_lightness`](Hsl::with_lightness), [`with_alpha`](Rgb::with_alpha),
 //! etc.) return a new color too, while `set_*` change the color in place.
+//! Every type has `alpha`, `set_alpha`, `with_alpha` and
+//! [`opacify`](Rgb::opacify), which adds to alpha.
 //!
 //! ```
 //! use colorsys::{GrayScaleMethod, Rgb};
@@ -139,7 +182,9 @@
 //! # Comparing
 //!
 //! `==` compares the `f64` units exactly. After conversions use
-//! [`approx_eq`](Rgb::approx_eq) instead.
+//! [`approx_eq`](Rgb::approx_eq) instead. How different two colors look
+//! is [`distance`](Rgb::distance): `0.0` for the same color, `1.0` from
+//! black to white, below about `0.02` too close to tell apart.
 //!
 //! ```
 //! use colorsys::{Hsl, Rgb};
@@ -151,18 +196,20 @@
 //!
 //! # Cargo features
 //!
-//! | Feature | Default | Description                                                            |
-//! |---------|---------|------------------------------------------------------------------------|
-//! | `std`   | yes     | Without it the crate is `no_std` (needs `alloc`).                      |
-//! | `serde` | no      | `Serialize` / `Deserialize` for every color type. Works without `std`. |
+//! | Feature | Default | Description                                                                          |
+//! |---------|---------|--------------------------------------------------------------------------------------|
+//! | `std`   | yes     | Without it the crate is `no_std` (needs `alloc`).                                    |
+//! | `libm`  | no      | Without `std`: math for `Oklab`, `Oklch`, luminance, contrast, distance, linear RGB. |
+//! | `serde` | no      | `Serialize` / `Deserialize` for every color type. Works without `std`.               |
 //!
-//! For `no_std`:
+//! For `no_std`, with [`Oklab`] and [`Oklch`] computed by `libm`:
 //!
 //! ```toml
 //! [dependencies]
-//! colorsys = { version = "1", default-features = false }
+//! colorsys = { version = "1", default-features = false, features = ["libm"] }
 //! ```
 
+#![forbid(unsafe_code)]
 #![allow(clippy::many_single_char_names)]
 #![cfg_attr(not(feature = "std"), no_std)]
 
@@ -180,15 +227,22 @@ mod converters;
 mod err;
 mod hsl;
 mod normalize;
+#[cfg(any(feature = "std", feature = "libm"))]
+mod ok;
 mod rgb;
+
+pub mod named;
 
 pub use ansi::Ansi256;
 pub use cmyk::Cmyk;
 pub use err::ParseError;
 pub use hsl::Hsl;
+#[cfg(any(feature = "std", feature = "libm"))]
+pub use ok::{Oklab, Oklch};
 pub use rgb::{GrayScaleMethod, Rgb};
 
-// Checks the examples of README.md, which is not part of the docs.
-#[cfg(doctest)]
+// Checks the examples of README.md, which is not part of the docs. They use
+// Oklab and Oklch, so they need float math.
+#[cfg(all(doctest, any(feature = "std", feature = "libm")))]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;

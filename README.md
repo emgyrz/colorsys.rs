@@ -8,13 +8,15 @@
 [![license][license-badge]][license]
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/hue.svg" alt="Orange with its hue rotated in steps of 5 degrees">
+  <img src="https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/hue-oklch.svg" alt="Orange with its hue rotated in Oklch in steps of 5 degrees">
   <br>
-  <sub><code>orange.rotate_hue(deg)</code>, <code>deg</code> from 0 to 355 in steps of 5</sub>
+  <sub><code>Oklch::from(orange).rotate_hue(deg)</code>, <code>deg</code> from 0 to 355 in steps of 5</sub>
 </p>
 
-**Easy color conversion and manipulation for Rust: RGB, HSL, CMYK and ANSI 256
-colors, hex and CSS strings. No required dependencies, works without `std`.**
+**Simple API for colors: parse, convert, transform.**
+
+RGB, HSL, Oklab, Oklch, CMYK and ANSI 256; CSS strings and named colors.
+No `unsafe`, no required dependencies, `no_std`. Maintained since 2019.
 
 [Documentation][docs.rs] · [Changelog][changelog] · [crates.io][crates.io]
 
@@ -40,91 +42,182 @@ assert_eq!(pale_blue.to_hex_string(), "#adcceb");
 
 ## Features
 
-- **Color models:** RGB, HSL, CMYK, all with alpha, and ANSI 256 terminal colors.
-- **Conversion** between every pair of them with `From` / `Into`.
-- **Parsing** of hex (`#f80`, `#ff8000cc`), `rgb()`, `rgba()`, `hsl()`, `hsla()`.
-- **Output** as hex, CSS strings, `[u8; 3]`, `[u8; 4]`, `[f64; 4]` and ratios
-  `0.0..=1.0`.
+- **Color models:** RGB, HSL, CMYK, the perceptual Oklab and Oklch, all with
+  alpha, and ANSI 256 terminal colors; `From` / `Into` between them.
+- **Parsing** of hex, `rgb()`, `hsl()`, `oklab()`, `oklch()` (CSS Color 4
+  syntax included) and the CSS named colors, 148 and `transparent`.
 - **Transformations** that chain: lighten, saturate, rotate hue, grayscale,
-  invert, opacify, and `with_*` to set one unit (`with_alpha(0.5)`).
-- **Constants:** constructors, getters and `with_*` are `const fn`, so
-  palettes and themes can be `const`.
-- **Forgiving values:** out-of-range units are clamped and hue wraps around
-  instead of failing.
-- **`no_std`** and optional **`serde`** support, no other dependencies.
+  invert, mix.
+- WCAG **contrast** and **distance** between colors as the eye sees it.
+- **`const`** colors, hex included; **`no_std`** and optional **`serde`**.
+
+## Parsing, output and conversion
+
+`Rgb` reads any of the formats; the other types read their own.
+
+```rust
+use colorsys::{Cmyk, Oklch, Rgb};
+
+let colors: Vec<Rgb> = [
+  "#ff8000",
+  "rgb(255 128 0 / 50%)",
+  "hsl(30deg 100% 50%)",
+  "darkorange",
+]
+.iter()
+.map(|s| s.parse().unwrap())
+.collect();
+assert_eq!(colors[1].to_css_string(), "rgba(255,128,0,0.5)");
+assert_eq!(colors[1].to_hexa_string(), "#ff800080");
+assert_eq!(colors[3].to_u8(), [255, 140, 0]);
+
+let oklch = Oklch::from(colors[0]);
+assert_eq!(oklch.to_css_string(), "oklch(0.7319 0.1858 52.98)");
+let cmyk: Cmyk = colors[0].into();
+assert_eq!(cmyk.to_css_string(), "device-cmyk(0% 50% 100% 0%)");
+```
 
 ## Transformations
 
 Every transformation returns a new color, so they can be chained; `with_*`
-methods set one unit the same way. Colors can be constants.
+methods set one unit the same way.
 
 ```rust
 use colorsys::Rgb;
 
-const ORANGE: Rgb = Rgb::new(255.0, 128.0, 0.0);
-
-let overlay = ORANGE.lighten(20.0).with_alpha(0.5);
+let accent = Rgb::from([255, 128, 0]);
+let overlay = accent.lighten(20.0).with_alpha(0.5);
 assert_eq!(overlay.to_css_string(), "rgba(255,179,102,0.5)");
 ```
 
-In the table `orange` is `ORANGE`:
-
 |    | Code | Result |
 |----|------|--------|
-| ![#ff8000](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-ff8000.svg) | `orange` | `#ff8000` |
-| ![#ffb366](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-ffb366.svg) | `orange.lighten(20.0)` | `#ffb366` |
-| ![#994d00](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-994d00.svg) | `orange.lighten(-20.0)` | `#994d00` |
-| ![#bf8040](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-bf8040.svg) | `orange.saturate(-50.0)` | `#bf8040` |
-| ![#00ff80](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-00ff80.svg) | `orange.rotate_hue(120.0)` | `#00ff80` |
-| ![#808080](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-808080.svg) | `orange.grayscale()` | `#808080` |
-| ![#007fff](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-007fff.svg) | `orange.invert()` | `#007fff` |
-| ![#adcceb](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-adcceb.svg) | `orange.rotate_hue(180.0).lighten(30.0).saturate(-40.0)` | `#adcceb` |
+| ![#ff8000](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-ff8000.svg) | `accent` | `#ff8000` |
+| ![#ffb366](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-ffb366.svg) | `accent.lighten(20.0)` | `#ffb366` |
+| ![#994d00](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-994d00.svg) | `accent.lighten(-20.0)` | `#994d00` |
+| ![#bf8040](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-bf8040.svg) | `accent.saturate(-50.0)` | `#bf8040` |
+| ![#00ff80](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-00ff80.svg) | `accent.rotate_hue(120.0)` | `#00ff80` |
+| ![#808080](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-808080.svg) | `accent.grayscale()` | `#808080` |
+| ![#007fff](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-007fff.svg) | `accent.invert()` | `#007fff` |
+| ![#adcceb](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/swatch-adcceb.svg) | `accent.rotate_hue(180.0).lighten(30.0).saturate(-40.0)` | `#adcceb` |
 
-## Parsing and output
+Lightness and saturation above are those of HSL, as in CSS preprocessors. HSL
+is not even to the eye: rotating the hue of orange turns it into bright
+yellow and cyan, then into dark blue.
+
+![orange.rotate_hue(deg) in HSL](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/hue.svg)
+
+In Oklch, the polar form of the perceptual Oklab, lightness and colorfulness
+stay as they are:
+
+![Oklch::from(orange).rotate_hue(deg)](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/hue-oklch.svg)
 
 ```rust
-use colorsys::{Hsl, Rgb};
+use colorsys::{Oklch, Rgb};
 
-let rgb: Rgb = "rgba(255, 128, 0, 0.5)".parse().unwrap();
-assert_eq!(rgb.to_hexa_string(), "#ff800080");
-assert_eq!(rgb.to_css_string(), "rgba(255,128,0,0.5)");
-assert_eq!(rgb.to_u8_alpha(), [255, 128, 0, 128]);
+let orange = Rgb::from([255, 128, 0]);
+assert_eq!(orange.rotate_hue(120.0).to_hex_string(), "#00ff80");
 
-let hsl: Hsl = "hsl(30, 100%, 50%)".parse().unwrap();
-assert_eq!(hsl.to_string(), "hsl(30,100%,50%)");
+let teal = Rgb::from(Oklch::from(orange).rotate_hue(120.0));
+assert_eq!(teal.to_hex_string(), "#00c89e");
 ```
 
-## Conversion
+## Themes
+
+Colors can be constants, hex too: a string that is not hex is a compile
+error. `contrast_ratio` checks that text is readable on its background.
 
 ```rust
-use colorsys::{Ansi256, Cmyk, Hsl, Rgb};
+use colorsys::Rgb;
 
-let rgb = Rgb::from([255, 128, 0]);
-let hsl = Hsl::from(&rgb);
-let cmyk: Cmyk = hsl.into();
-assert_eq!(cmyk.to_css_string(), "device-cmyk(0% 50% 100% 0%)");
-assert_eq!(Ansi256::from(cmyk), Ansi256(208));
+const BG: Rgb = Rgb::from_hex_const("#1e1e2e");
+const TEXT: Rgb = Rgb::from_hex_const("#cdd6f4");
+const OVERLAY: Rgb = BG.with_alpha(0.8);
+
+assert!(TEXT.contrast_ratio(&BG) >= 4.5); // WCAG AA for text
+assert_eq!(OVERLAY.to_css_string(), "rgba(30,30,46,0.8)");
+```
+
+## Gradients
+
+`mix` blends two colors like CSS `color-mix()`. In sRGB the middle of red
+and green is a dull olive; in Oklab it is as bright as the ends.
+
+![red.mix(green, t) in sRGB](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/mix-srgb.svg)
+
+![red.mix(green, t) in Oklab](https://raw.githubusercontent.com/emgyrz/colorsys.rs/master/assets/readme/mix-oklab.svg)
+
+```rust
+use colorsys::{Oklab, Rgb};
+
+let red = Oklab::from(Rgb::from([255, 0, 0]));
+let green = Oklab::from(Rgb::from([0, 255, 0]));
+let gradient: Vec<String> = (0..=4)
+  .map(|i| Rgb::from(red.mix(green, i as f64 / 4.0)).to_hex_string())
+  .collect();
+assert_eq!(gradient[2], "#d0a800");
+```
+
+## Nearest color
+
+`distance` tells how different two colors look (ΔEOK of CSS Color 4): `0.0`
+for the same color, `1.0` from black to white, below about `0.02` too close
+to tell apart.
+
+```rust
+use colorsys::Rgb;
+
+let palette = ["#1e1e2e", "#f38ba8", "#a6e3a1", "#89b4fa"];
+let palette = palette.map(Rgb::from_hex_const);
+let salmon = Rgb::from_hex_const("#ff8c69");
+let nearest = palette
+  .iter()
+  .min_by(|a, b| salmon.distance(a).total_cmp(&salmon.distance(b)))
+  .unwrap();
+assert_eq!(nearest.to_hex_string(), "#f38ba8");
 ```
 
 ## Terminal colors
+
+`Ansi256` picks the closest of the 256 colors of terminal emulators.
 
 ```rust
 use colorsys::{Ansi256, Rgb};
 
 let code = Ansi256::from(Rgb::from([255, 128, 0])).0;
+assert_eq!(code, 208);
 println!("\x1b[38;5;{code}mOrange text\x1b[0m");
+```
+
+## Examples
+
+Runnable programs in [`examples/`][examples]:
+
+- [`palette`][example-palette] builds a palette from one color, given as hex,
+  `rgb()`, `hsl()` or a name: shades, harmonies, a gradient and muted colors,
+  made in Oklch and in HSL side by side, and the readable text color on it.
+- [`terminal`][example-terminal] defines a terminal theme as `const` colors and
+  prints each one in 24-bit and in the closest ANSI 256 color, with its
+  contrast to the background.
+
+```sh
+cargo run --example palette -- "#3b82f6"
+cargo run --example terminal
 ```
 
 ## Cargo features
 
-| Feature | Default | Description                                                            |
-|---------|---------|------------------------------------------------------------------------|
-| `std`   | yes     | Without it the crate is `no_std` (needs `alloc`).                      |
-| `serde` | no      | `Serialize` / `Deserialize` for every color type. Works without `std`. |
+| Feature | Default | Description                                                                          |
+|---------|---------|--------------------------------------------------------------------------------------|
+| `std`   | yes     | Without it the crate is `no_std` (needs `alloc`).                                    |
+| `libm`  | no      | Without `std`: math for `Oklab`, `Oklch`, luminance, contrast, distance, linear RGB. |
+| `serde` | no      | `Serialize` / `Deserialize` for every color type. Works without `std`.               |
+
+For `no_std` with Oklab, Oklch:
 
 ```toml
 [dependencies]
-colorsys = { version = "1", default-features = false, features = ["serde"] }
+colorsys = { version = "1", default-features = false, features = ["libm"] }
 ```
 
 ## License
@@ -136,6 +229,9 @@ colorsys = { version = "1", default-features = false, features = ["serde"] }
 [changelog]: https://github.com/emgyrz/colorsys.rs/blob/master/CHANGELOG.md
 [ci]: https://github.com/emgyrz/colorsys.rs/actions/workflows/tests.yml?query=branch%3Amaster
 [license]: https://github.com/emgyrz/colorsys.rs/blob/master/LICENSE
+[examples]: https://github.com/emgyrz/colorsys.rs/tree/master/examples
+[example-palette]: https://github.com/emgyrz/colorsys.rs/blob/master/examples/palette.rs
+[example-terminal]: https://github.com/emgyrz/colorsys.rs/blob/master/examples/terminal.rs
 [rust-version]: https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/
 [crates-badge]: https://img.shields.io/crates/v/colorsys.svg
 [docs-badge]: https://img.shields.io/docsrs/colorsys
